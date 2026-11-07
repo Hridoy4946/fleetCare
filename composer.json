@@ -1,33 +1,40 @@
 {
+    "$schema": "https://getcomposer.org/schema.json",
     "name": "fleetcare/fleetcare-portal",
     "type": "project",
-    "description": "FleetCare: Enterprise Vehicle Fleet Management & Telematics Portal (Laravel 11 & MongoDB)",
-    "keywords": ["laravel", "fleet-management", "telematics", "mongodb"],
+    "description": "FleetCare: Enterprise Vehicle Fleet Management & Telematics Portal (Laravel 13 & MongoDB)",
+    "keywords": [
+        "laravel",
+        "fleet-management",
+        "telematics",
+        "mongodb"
+    ],
     "license": "proprietary",
     "require": {
-        "php": "^8.2",
-        "laravel/framework": "^11.0",
-        "laravel/sanctum": "^4.0",
-        "laravel/tinker": "^2.9",
-        "mongodb/laravel-mongodb": "^4.0"
+        "php": "^8.3",
+        "ext-mongodb": "^2.0",
+        "laravel/framework": "^13.17",
+        "laravel/sanctum": "^4.3",
+        "laravel/tinker": "^3.0",
+        "mongodb/laravel-mongodb": "^5.12"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
-        "laravel/pint": "^1.13",
+        "laravel/pint": "^1.27",
         "mockery/mockery": "^1.6",
-        "nunomaduro/collision": "^8.0",
-        "phpunit/phpunit": "^10.5"
+        "nunomaduro/collision": "^8.6",
+        "phpunit/phpunit": "^12.5.12"
     },
     "autoload": {
         "psr-4": {
-            "App\\": "backend/app/",
-            "Database\\Factories\\": "backend/database/factories/",
-            "Database\\Seeders\\": "backend/database/seeders/"
+            "App\\": "app/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Tests\\": "backend/tests/"
+            "Tests\\": "tests/"
         }
     },
     "scripts": {
@@ -58,11 +65,6 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
-        },
-        "policy": {
-            "advisories": {
-                "block": false
-            }
         }
     },
     "minimum-stability": "stable",
