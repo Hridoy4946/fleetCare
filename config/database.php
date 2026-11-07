@@ -19,36 +19,28 @@ return [
     'connections' => [
 
         // ---------------------------------------------------------------
-        // MongoDB — primary FleetCare data store
-        // Package: mongodb/laravel-mongodb  ^4.x
+        // MongoDB — primary FleetCare data store (Atlas / Cloud / Local)
+        // Package: mongodb/laravel-mongodb ^4.x
         // ---------------------------------------------------------------
         'mongodb' => [
             'driver'   => 'mongodb',
+            'dsn'      => env('MONGODB_URI', env('DB_DSN', null)),
             'host'     => env('DB_HOST', '127.0.0.1'),
             'port'     => (int) env('DB_PORT', 27017),
             'database' => env('DB_DATABASE', 'fleetcare'),
             'username' => env('DB_USERNAME', ''),
             'password' => env('DB_PASSWORD', ''),
-            'options'  => [
-                // Replica-set name (leave blank for standalone)
-                'replicaSet' => env('DB_REPLICA_SET', null),
-
-                // TLS / SSL
-                'tls'    => env('DB_TLS', false),
-                'tlsCAFile' => env('DB_TLS_CA_FILE', null),
-
-                // Auth source (default: same as database)
-                'authSource' => env('DB_AUTH_SOURCE', 'admin'),
-
-                // Read / write concern
-                'readPreference' => env('DB_READ_PREFERENCE', 'primary'),
-            ],
-            // DSN override — takes precedence over individual fields above
-            // 'dsn' => env('MONGODB_URI', null),
+            'options'  => array_filter([
+                'replicaSet'     => env('DB_REPLICA_SET'),
+                'tls'            => env('DB_TLS'),
+                'tlsCAFile'      => env('DB_TLS_CA_FILE'),
+                'authSource'     => env('DB_AUTH_SOURCE', 'admin'),
+                'readPreference' => env('DB_READ_PREFERENCE'),
+            ], fn ($value) => !is_null($value) && $value !== ''),
         ],
 
         // ---------------------------------------------------------------
-        // SQLite — used ONLY for testing / queue / cache drivers
+        // SQLite fallback
         // ---------------------------------------------------------------
         'sqlite' => [
             'driver'                  => 'sqlite',
@@ -64,8 +56,6 @@ return [
     |--------------------------------------------------------------------------
     | Migration Repository Table
     |--------------------------------------------------------------------------
-    | NOTE: MongoDB collections are schema-less. Migrations are still used
-    | for index management via Blueprint macros from laravel-mongodb.
     */
     'migrations' => [
         'table'  => 'migrations',
@@ -105,4 +95,3 @@ return [
     ],
 
 ];
-
