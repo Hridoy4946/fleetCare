@@ -10,7 +10,7 @@ class WorkOrder extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $collection = 'work_orders';
+    protected $table = 'work_orders';
     protected $connection = 'mongodb';
 
     public const SCOPE_PREVENTIVE = 'Preventive';

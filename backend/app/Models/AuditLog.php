@@ -9,7 +9,7 @@ class AuditLog extends Model
 {
     use HasFactory;
 
-    protected $collection = 'audit_logs';
+    protected $table = 'audit_logs';
     protected $connection = 'mongodb';
 
     public $timestamps = true;

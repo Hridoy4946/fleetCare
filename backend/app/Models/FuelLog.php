@@ -9,7 +9,7 @@ class FuelLog extends Model
 {
     use HasFactory;
 
-    protected $collection = 'fuel_logs';
+    protected $table = 'fuel_logs';
     protected $connection = 'mongodb';
 
     protected $fillable = [

@@ -12,6 +12,9 @@ use Illuminate\Support\Carbon;
  * DispatchService
  *
  * Encapsulates all domain validation rules governing vehicle dispatch eligibility.
+ * Features 1 & 2 Enforcement:
+ * - Feature 1: A vehicle cannot be dispatched while In Maintenance or Retired, or with expired insurance.
+ * - Feature 2: A driver with an expired license or medical clearance cannot receive a trip dispatch.
  */
 class DispatchService
 {
@@ -19,16 +22,6 @@ class DispatchService
 
     /**
      * Determine whether a vehicle can be dispatched with a specific driver.
-     *
-     * Evaluates strict dispatch-blocking rules:
-     * 1. Vehicle existence & Active lifecycle state
-     * 2. Absence of concurrent active trips for the vehicle
-     * 3. Vehicle insurance validity
-     * 4. Vehicle registration validity
-     * 5. Driver existence & Active status
-     * 6. Driver license expiration check
-     * 7. Driver medical clearance expiration check
-     * 8. Driver concurrent trip assignment check
      *
      * @param  string  $vehicleId
      * @param  string  $driverId
@@ -41,62 +34,54 @@ class DispatchService
         $vehicle = Vehicle::find($vehicleId);
         $driver  = Driver::find($driverId);
 
-        // 1. Vehicle existence & lifecycle state
+        // 1. Feature 1: Vehicle existence & lifecycle state
         if (! $vehicle) {
-            $this->errors[] = 'Specified vehicle does not exist.';
+            $this->errors[] = 'Specified vehicle does not exist in registry.';
             return false;
         }
 
         if ($vehicle->lifecycle_state !== Vehicle::LIFECYCLE_ACTIVE) {
-            $this->errors[] = "Vehicle [{$vehicle->plate_number}] is not available (Current status: {$vehicle->lifecycle_state}).";
+            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] is currently [{$vehicle->lifecycle_state}]. Vehicles can only be dispatched when Active.";
         }
 
-        // 2. No active trip on vehicle
+        // 2. Active trip check on vehicle
         $activeVehicleTrip = Trip::where('vehicle_id', $vehicleId)
             ->whereIn('status', [Trip::STATUS_IN_PROGRESS, Trip::STATUS_SCHEDULED])
             ->exists();
 
         if ($activeVehicleTrip) {
-            $this->errors[] = "Vehicle [{$vehicle->plate_number}] is currently assigned to another active trip.";
+            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] is already assigned to an ongoing/scheduled trip.";
         }
 
-        // 3. Insurance Expiry
+        // 3. Feature 1: Insurance Expiry
         if ($vehicle->insurance_expiry && Carbon::parse($vehicle->insurance_expiry)->isPast()) {
-            $this->errors[] = "Vehicle [{$vehicle->plate_number}] insurance expired on " . Carbon::parse($vehicle->insurance_expiry)->toDateString() . ".";
+            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] insurance expired on " . Carbon::parse($vehicle->insurance_expiry)->format('d M Y') . ".";
         }
 
         // 4. Registration Expiry
         if ($vehicle->registration_expiry && Carbon::parse($vehicle->registration_expiry)->isPast()) {
-            $this->errors[] = "Vehicle [{$vehicle->plate_number}] road registration has expired.";
+            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] road registration has expired.";
         }
 
-        // 5. Driver existence & status
+        // 5. Feature 2: Driver compliance vault & license check
         if (! $driver) {
             $this->errors[] = 'Specified driver profile does not exist.';
             return false;
         }
 
-        if ($driver->status !== Driver::STATUS_ACTIVE) {
-            $this->errors[] = "Driver status is [{$driver->status}] — must be Active.";
+        if (! $driver->isEligibleForDispatch()) {
+            foreach ($driver->getComplianceIssues() as $complianceIssue) {
+                $this->errors[] = "Dispatch Blocked: " . $complianceIssue;
+            }
         }
 
-        // 6. License Expiry
-        if ($driver->license_expiry && Carbon::parse($driver->license_expiry)->isPast()) {
-            $this->errors[] = 'Driver commercial driver license has expired.';
-        }
-
-        // 7. Medical Clearance Expiry
-        if ($driver->medical_clearance_expiry && Carbon::parse($driver->medical_clearance_expiry)->isPast()) {
-            $this->errors[] = 'Driver mandatory medical clearance certificate has expired.';
-        }
-
-        // 8. Driver concurrent trip check
+        // 6. Driver concurrent trip check
         $activeDriverTrip = Trip::where('driver_id', $driverId)
             ->where('status', Trip::STATUS_IN_PROGRESS)
             ->exists();
 
         if ($activeDriverTrip) {
-            $this->errors[] = 'Driver is currently executing an in-progress trip.';
+            $this->errors[] = "Dispatch Blocked: Driver [{$driver->full_name}] is currently executing another in-progress trip.";
         }
 
         return empty($this->errors);
@@ -138,4 +123,3 @@ class DispatchService
         return $this->errors;
     }
 }
-

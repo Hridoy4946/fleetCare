@@ -4,6 +4,7 @@ use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\DriverController;
+use App\Http\Controllers\DriverDocumentController;
 use App\Http\Controllers\FuelLogController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\TripController;
@@ -32,13 +33,23 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/', fn () => redirect()->route('dashboard'));
     Route::get('/dashboard', [AnalyticsController::class, 'index'])->name('dashboard');
 
-    // Vehicles
+    // -----------------------------------------------------------------------
+    // Feature 1: Fleet Vehicle Lifecycle & Registration Management
+    // -----------------------------------------------------------------------
+    Route::patch('/vehicles/{vehicle}/state', [VehicleController::class, 'transitionState'])->name('vehicles.state');
     Route::resource('vehicles', VehicleController::class);
 
-    // Drivers
+    // -----------------------------------------------------------------------
+    // Feature 2: Driver License & Compliance Document Vault
+    // -----------------------------------------------------------------------
+    Route::post('/drivers/{driver}/documents', [DriverDocumentController::class, 'store'])->name('drivers.documents.store');
+    Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download');
+    Route::delete('/drivers/{driver}/documents/{document}', [DriverDocumentController::class, 'destroy'])->name('drivers.documents.destroy');
     Route::resource('drivers', DriverController::class);
 
+    // -----------------------------------------------------------------------
     // Trips & Dispatch
+    // -----------------------------------------------------------------------
     Route::get('/trips',                 [TripController::class, 'index'])->name('trips.index');
     Route::get('/trips/{trip}',          [TripController::class, 'show'])->name('trips.show');
     Route::get('/trips/dispatch',        [TripController::class, 'dispatchForm'])->name('trips.dispatch');
@@ -68,4 +79,3 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/audit-logs/{auditLog}', [AuditLogController::class, 'show'])->name('audit-logs.show');
 
 });
-
