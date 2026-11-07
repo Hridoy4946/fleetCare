@@ -22,6 +22,7 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
     // Define Role Constants matching your seeders
     public const ROLE_SUPER_ADMIN = 'super_admin';
     public const ROLE_ADMIN = 'admin';
+    public const ROLE_FLEET_MANAGER = 'fleet_manager';
     public const ROLE_MANAGER = 'manager';
     public const ROLE_DRIVER = 'driver';
 

@@ -27,7 +27,7 @@ return [
             'dsn'      => env('MONGODB_URI', env('DB_DSN', null)),
             'host'     => env('DB_HOST', '127.0.0.1'),
             'port'     => (int) env('DB_PORT', 27017),
-            'database' => env('DB_DATABASE', 'fleetcare'),
+            'database' => env('DB_DATABASE', 'fleetCare'),
             'username' => env('DB_USERNAME', ''),
             'password' => env('DB_PASSWORD', ''),
             'options'  => array_filter([
