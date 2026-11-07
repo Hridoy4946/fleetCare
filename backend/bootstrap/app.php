@@ -4,7 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
-return Application::configure(basePath: dirname(__DIR__, 2))
+$app = Application::configure(basePath: dirname(__DIR__, 2))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -12,9 +12,15 @@ return Application::configure(basePath: dirname(__DIR__, 2))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Global / Web middleware configurations
+        $middleware->redirectGuestsTo(fn () => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // Exception handler bindings
+        // Exception handler configuration
     })->create();
 
+// Map Laravel's internal paths to the segregated architecture
+$app->useAppPath(__DIR__.'/../app');
+$app->useConfigPath(__DIR__.'/../config');
+$app->useDatabasePath(__DIR__.'/../database');
+
+return $app;

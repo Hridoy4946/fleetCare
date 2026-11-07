@@ -1,0 +1,71 @@
+<?php
+
+use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\DriverController;
+use App\Http\Controllers\FuelLogController;
+use App\Http\Controllers\MaintenanceController;
+use App\Http\Controllers\TripController;
+use App\Http\Controllers\VehicleController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| FleetCare — Web Routes (Monolithic Blade UI)
+|--------------------------------------------------------------------------
+*/
+
+// Authentication (Public)
+Route::middleware('guest')->group(function () {
+    Route::get('/login',  [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+// Authenticated Application Routes
+Route::middleware(['auth'])->group(function () {
+
+    Route::get('/', fn () => redirect()->route('dashboard'));
+    Route::get('/dashboard', [AnalyticsController::class, 'index'])->name('dashboard');
+
+    // Vehicles
+    Route::resource('vehicles', VehicleController::class);
+
+    // Drivers
+    Route::resource('drivers', DriverController::class);
+
+    // Trips & Dispatch
+    Route::get('/trips',                 [TripController::class, 'index'])->name('trips.index');
+    Route::get('/trips/{trip}',          [TripController::class, 'show'])->name('trips.show');
+    Route::get('/trips/dispatch',        [TripController::class, 'dispatchForm'])->name('trips.dispatch');
+    Route::post('/trips/dispatch',       [TripController::class, 'storeDispatch'])->name('trips.store-dispatch');
+    Route::patch('/trips/{trip}/status', [TripController::class, 'updateStatus'])->name('trips.update-status');
+    Route::patch('/trips/{trip}/cancel', [TripController::class, 'cancel'])->name('trips.cancel');
+
+    // Maintenance (Work Orders)
+    Route::resource('maintenance', MaintenanceController::class);
+    Route::patch('/maintenance/{workOrder}/approve',  [MaintenanceController::class, 'approve'])->name('maintenance.approve');
+    Route::patch('/maintenance/{workOrder}/complete', [MaintenanceController::class, 'complete'])->name('maintenance.complete');
+
+    // Fuel Logs
+    Route::resource('fuel-logs', FuelLogController::class)->except(['edit', 'update', 'destroy']);
+
+    // Analytics Reports
+    Route::prefix('analytics')->name('analytics.')->group(function () {
+        Route::get('/',                 [AnalyticsController::class, 'index'])->name('index');
+        Route::get('/cost-per-km',      [AnalyticsController::class, 'costPerKm'])->name('cost-per-km');
+        Route::get('/fuel-efficiency',  [AnalyticsController::class, 'fuelEfficiency'])->name('fuel-efficiency');
+        Route::get('/expiry-alerts',    [AnalyticsController::class, 'expiryAlerts'])->name('expiry-alerts');
+        Route::get('/department-costs', [AnalyticsController::class, 'departmentCosts'])->name('department-costs');
+    });
+
+    // Audit Trail
+    Route::get('/audit-logs',            [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('/audit-logs/{auditLog}', [AuditLogController::class, 'show'])->name('audit-logs.show');
+
+});
+

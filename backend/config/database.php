@@ -18,22 +18,30 @@ return [
     */
     'connections' => [
 
+        // ---------------------------------------------------------------
+        // MongoDB — primary FleetCare data store (Atlas / Cloud / Local)
+        // Package: mongodb/laravel-mongodb ^4.x
+        // ---------------------------------------------------------------
         'mongodb' => [
             'driver'   => 'mongodb',
+            'dsn'      => env('MONGODB_URI', env('DB_DSN', null)),
             'host'     => env('DB_HOST', '127.0.0.1'),
             'port'     => (int) env('DB_PORT', 27017),
             'database' => env('DB_DATABASE', 'fleetcare'),
             'username' => env('DB_USERNAME', ''),
             'password' => env('DB_PASSWORD', ''),
-            'options'  => [
-                'replicaSet'     => env('DB_REPLICA_SET', null),
-                'tls'            => env('DB_TLS', false),
-                'tlsCAFile'      => env('DB_TLS_CA_FILE', null),
+            'options'  => array_filter([
+                'replicaSet'     => env('DB_REPLICA_SET'),
+                'tls'            => env('DB_TLS'),
+                'tlsCAFile'      => env('DB_TLS_CA_FILE'),
                 'authSource'     => env('DB_AUTH_SOURCE', 'admin'),
-                'readPreference' => env('DB_READ_PREFERENCE', 'primary'),
-            ],
+                'readPreference' => env('DB_READ_PREFERENCE'),
+            ], fn ($value) => !is_null($value) && $value !== ''),
         ],
 
+        // ---------------------------------------------------------------
+        // SQLite fallback
+        // ---------------------------------------------------------------
         'sqlite' => [
             'driver'                  => 'sqlite',
             'url'                     => env('DATABASE_URL'),
@@ -54,5 +62,36 @@ return [
         'update_date_on_publish' => true,
     ],
 
-];
+    /*
+    |--------------------------------------------------------------------------
+    | Redis Databases (Sessions / Cache / Queues)
+    |--------------------------------------------------------------------------
+    */
+    'redis' => [
+        'client' => env('REDIS_CLIENT', 'phpredis'),
 
+        'options' => [
+            'cluster' => env('REDIS_CLUSTER', 'redis'),
+            'prefix'  => env('REDIS_PREFIX', Str::slug(env('APP_NAME', 'fleetcare'), '_') . '_database_'),
+        ],
+
+        'default' => [
+            'url'      => env('REDIS_URL'),
+            'host'     => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port'     => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_DB', '0'),
+        ],
+
+        'cache' => [
+            'url'      => env('REDIS_URL'),
+            'host'     => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port'     => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_CACHE_DB', '1'),
+        ],
+    ],
+
+];
