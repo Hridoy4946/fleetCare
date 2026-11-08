@@ -47,10 +47,12 @@ class AnalyticsController extends Controller
             'trips_this_month'     => Trip::where('scheduled_time', '>=', now()->startOfMonth())->count(),
             'completed_trips'      => Trip::where('status', Trip::STATUS_COMPLETED)->count(),
             'open_work_orders'     => WorkOrder::whereIn('status', [
+                WorkOrder::STATUS_OPEN,
+                WorkOrder::STATUS_ASSIGNED,
                 WorkOrder::STATUS_APPROVED,
                 WorkOrder::STATUS_IN_PROGRESS,
             ])->count(),
-            'pending_approvals'    => WorkOrder::where('status', WorkOrder::STATUS_PENDING_APPROVAL)->count(),
+            'pending_approvals'    => WorkOrder::whereIn('status', [WorkOrder::STATUS_OPEN, WorkOrder::STATUS_PENDING_APPROVAL])->count(),
         ];
 
         // Alert counts

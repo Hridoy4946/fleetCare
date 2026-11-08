@@ -8,6 +8,11 @@ use App\Http\Controllers\FuelLogController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\VendorController;
+use App\Http\Controllers\SparePartController;
+use App\Http\Controllers\TireController;
+use App\Http\Controllers\MaintenanceAlertController;
+use App\Http\Controllers\ClientBookingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -61,16 +66,25 @@ Route::middleware(['auth'])->group(function () {
     // -----------------------------------------------------------------------
     Route::resource('drivers', DriverController::class);
 
+    // Feature 6 — authenticated internal client booking portal and manager review queue
+    Route::get('/bookings', [ClientBookingController::class, 'index'])->name('bookings.index');
+    Route::get('/bookings/create', [ClientBookingController::class, 'create'])->name('bookings.create');
+    Route::post('/bookings', [ClientBookingController::class, 'store'])->name('bookings.store');
+    Route::get('/bookings/{booking}', [ClientBookingController::class, 'show'])->name('bookings.show');
+    Route::patch('/bookings/{booking}/approve', [ClientBookingController::class, 'approve'])->name('bookings.approve');
+    Route::patch('/bookings/{booking}/reject', [ClientBookingController::class, 'reject'])->name('bookings.reject');
+    Route::patch('/bookings/{booking}/cancel', [ClientBookingController::class, 'cancel'])->name('bookings.cancel');
+
     // -----------------------------------------------------------------------
     // 2C. TRIPS
     // -----------------------------------------------------------------------
     // Standard list & detail
     Route::get('/trips',              [TripController::class, 'index'])->name('trips.index');
-    Route::get('/trips/{trip}',       [TripController::class, 'show'])->name('trips.show');
 
     // Dispatch flow
     Route::get('/trips/dispatch',     [TripController::class, 'dispatchForm'])->name('trips.dispatch');
     Route::post('/trips/dispatch',    [TripController::class, 'storeDispatch'])->name('trips.store-dispatch');
+    Route::get('/trips/{trip}',       [TripController::class, 'show'])->name('trips.show');
 
     // Status mutation
     Route::patch('/trips/{trip}/status', [TripController::class, 'updateStatus'])->name('trips.update-status');
@@ -79,11 +93,24 @@ Route::middleware(['auth'])->group(function () {
     // -----------------------------------------------------------------------
     // 2D. MAINTENANCE (Work Orders)
     // -----------------------------------------------------------------------
-    Route::resource('maintenance', MaintenanceController::class);
+    Route::resource('vendors', VendorController::class);
+    Route::resource('parts', SparePartController::class)->except('destroy');
+    Route::post('/parts/{part}/receive', [SparePartController::class, 'receive'])->name('parts.receive');
 
-    // Additional action routes for work order lifecycle transitions
-    Route::patch('/maintenance/{workOrder}/approve',  [MaintenanceController::class, 'approve'])->name('maintenance.approve');
-    Route::patch('/maintenance/{workOrder}/complete', [MaintenanceController::class, 'complete'])->name('maintenance.complete');
+    Route::get('/maintenance-alerts', [MaintenanceAlertController::class, 'index'])->name('maintenance-alerts.index');
+    Route::post('/maintenance-alerts/scan', [MaintenanceAlertController::class, 'scan'])->name('maintenance-alerts.scan');
+
+    Route::resource('tires', TireController::class)->only(['index', 'create', 'store', 'show']);
+    Route::post('/tires/{tire}/install', [TireController::class, 'install'])->name('tires.install');
+    Route::post('/tires/{tire}/rotate', [TireController::class, 'rotate'])->name('tires.rotate');
+    Route::post('/tires/{tire}/tread', [TireController::class, 'tread'])->name('tires.tread');
+    Route::post('/tires/{tire}/retire', [TireController::class, 'retire'])->name('tires.retire');
+
+    Route::patch('/maintenance/{maintenance}/approve', [MaintenanceController::class, 'approve'])->name('maintenance.approve');
+    Route::patch('/maintenance/{maintenance}/start', [MaintenanceController::class, 'start'])->name('maintenance.start');
+    Route::patch('/maintenance/{maintenance}/complete', [MaintenanceController::class, 'complete'])->name('maintenance.complete');
+    Route::patch('/maintenance/{maintenance}/close', [MaintenanceController::class, 'close'])->name('maintenance.close');
+    Route::resource('maintenance', MaintenanceController::class);
 
     // -----------------------------------------------------------------------
     // 2E. FUEL LOGS
