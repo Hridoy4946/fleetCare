@@ -1,0 +1,13 @@
+@extends('layouts.app')
+@section('title',$part->sku)
+@section('page-title',$part->name.' — '.$part->sku)
+@section('content')
+<div class="space-y-5">
+ <div class="grid md:grid-cols-3 gap-3"><div class="bg-white border rounded-xl p-5"><p class="text-sm text-slate-500">Available quantity</p><p class="text-3xl font-bold">{{ $part->stock_quantity }} <span class="text-sm">{{ $part->unit }}</span></p><p class="text-sm {{ $part->isLowStock() ? 'text-red-700' : 'text-emerald-700' }}">{{ $part->isLowStock()?'Reorder required':'Within stock level' }}</p></div><div class="bg-white border rounded-xl p-5"><p class="text-sm text-slate-500">Reorder threshold</p><p class="text-3xl font-bold">{{ $part->reorder_level }}</p></div><div class="bg-white border rounded-xl p-5"><p class="text-sm text-slate-500">Unit cost</p><p class="text-3xl font-bold">৳{{ number_format($part->unit_cost,2) }}</p></div></div>
+ @if(in_array(auth()->user()->role,['fleet_manager','maintenance_staff']))
+ <div class="bg-white border rounded-xl p-5"><div class="flex justify-between"><h2 class="font-bold">Receive warehouse stock</h2><a class="text-fleet-600 text-sm underline" href="{{ route('parts.edit',$part) }}">Edit part details</a></div>
+ <form action="{{ route('parts.receive',$part) }}" method="POST" class="flex flex-wrap gap-3 mt-3">@csrf<input type="number" name="quantity" min="1" required class="rounded border-slate-300" placeholder="Quantity"><input name="notes" class="rounded border-slate-300 flex-1" placeholder="Supplier, invoice or reference"><button class="bg-fleet-600 text-white px-4 py-2 rounded">Receive + Log</button></form></div>@endif
+ <h2 class="font-bold">Stock movement ledger</h2>
+ <div class="bg-white border rounded-xl overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-100 text-left"><tr><th class="p-3">Date</th><th class="p-3">Type</th><th class="p-3 text-right">Change</th><th class="p-3 text-right">Before → After</th><th class="p-3">Reference</th></tr></thead><tbody>@forelse($movements as $move)<tr class="border-t"><td class="p-3">{{ optional($move->created_at)->format('d M Y H:i') }}</td><td class="p-3">{{ str_replace('_',' ',$move->movement_type) }}</td><td class="p-3 text-right {{ $move->quantity_delta<0?'text-red-700':'text-emerald-700' }}">{{ $move->quantity_delta>0?'+':'' }}{{ $move->quantity_delta }}</td><td class="p-3 text-right">{{ $move->quantity_before }} → {{ $move->quantity_after }}</td><td class="p-3">{{ $move->reference_type }} {{ $move->reference_id }}</td></tr>@empty<tr><td colspan="5" class="p-6 text-center">No movements yet.</td></tr>@endforelse</tbody></table></div>{{ $movements->links() }}
+</div>
+@endsection

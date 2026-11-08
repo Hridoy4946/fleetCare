@@ -47,11 +47,17 @@ class AuthController extends Controller
         // Role-based redirect after login
         $user = Auth::user();
         $intended = match ($user->role) {
-            'driver'            => route('trips.dispatch'),
+            'driver'            => route('trips.index'),
+            'client', 'internal_client' => route('bookings.index'),
             'maintenance_staff' => route('maintenance.index'),
             'finance'           => route('analytics.cost-per-km'),
             default             => route('dashboard'),
         };
+
+        // Never restore an old fleet/admin intended URL for an internal client.
+        if (in_array($user->role, ['internal_client', 'client'], true)) {
+            return redirect()->route('bookings.index');
+        }
 
         return redirect()->intended($intended);
     }
