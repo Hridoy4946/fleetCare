@@ -14,6 +14,12 @@ use Illuminate\Support\Facades\Schedule;
 |
 */
 
+// Executable implementation for Feature 11. Safe to repeat; alerts are upserted.
+\Illuminate\Support\Facades\Artisan::command('fleet:maintenance-alert', function () {
+    $summary = app(MaintenanceThresholdService::class)->scanFleet();
+    $this->info("Scanned {$summary['vehicles_scanned']} vehicles; {$summary['alerts_active']} active warnings.");
+})->purpose('Scan fleet mileage and calendar service thresholds');
+
 // ===========================================================================
 // 1. MAINTENANCE ALERT — Nightly check for overdue / approaching service
 // ===========================================================================
