@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Vehicle;
+use App\Services\MaintenanceThresholdService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -11,136 +12,96 @@ use Illuminate\View\View;
 /**
  * VehicleController
  *
- * Feature 1: Fleet Vehicle Lifecycle & Registration Management
- * Central registry of vehicles with specifications, license plates,
- * engine/chassis numbers, department assignment, and lifecycle states (Active, In Maintenance, Retired).
+ * Handles fleet vehicle CRUD and lifecycle transitions.
+ * Blade templates are automatically loaded from `frontend/views/vehicles/`.
  */
 class VehicleController extends Controller
 {
+    public function __construct(
+        protected ?MaintenanceThresholdService $maintenanceService = null
+    ) {}
+
     /**
-     * Display a listing of vehicles with search, filters, and KPI summary.
-     * GET /vehicles
+     * Display a listing of vehicles.
+     * GET /vehicles -> frontend/views/vehicles/index.blade.php
      */
     public function index(Request $request): View
     {
         $query = Vehicle::query();
 
-        // Search by plate, make, model, or engine
-        if ($search = trim($request->input('search', ''))) {
+        if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
                 $q->where('plate_number', 'like', "%{$search}%")
+                  ->orWhere('department', 'like', "%{$search}%")
                   ->orWhere('make', 'like', "%{$search}%")
-                  ->orWhere('model', 'like', "%{$search}%")
-                  ->orWhere('engine_number', 'like', "%{$search}%")
-                  ->orWhere('chassis_number', 'like', "%{$search}%");
+                  ->orWhere('model', 'like', "%{$search}%");
             });
         }
 
-        // Filter by lifecycle state
         if ($state = $request->input('lifecycle_state')) {
             $query->where('lifecycle_state', $state);
         }
 
-        // Filter by department
-        if ($dept = $request->input('department')) {
-            $query->where('department', $dept);
-        }
+        $vehicles = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
 
-        // Filter by vehicle type
-        if ($type = $request->input('vehicle_type')) {
-            $query->where('vehicle_type', $type);
-        }
-
-        $vehicles = $query->orderByDesc('created_at')->paginate(12)->withQueryString();
-
-        // KPI Counts for quick tabs
-        $stats = [
-            'total'          => Vehicle::count(),
-            'active'         => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_ACTIVE)->count(),
-            'in_maintenance' => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_IN_MAINTENANCE)->count(),
-            'retired'        => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_RETIRED)->count(),
-        ];
-
-        $departments  = Vehicle::DEPARTMENTS;
-        $vehicleTypes = Vehicle::VEHICLE_TYPES;
-
-        return view('vehicles.index', compact('vehicles', 'stats', 'departments', 'vehicleTypes'));
+        return view('vehicles.index', compact('vehicles'));
     }
 
     /**
      * Show the form for creating a new vehicle.
-     * GET /vehicles/create
+     * GET /vehicles/create -> frontend/views/vehicles/create.blade.php
      */
     public function create(): View
     {
         $lifecycleStates = Vehicle::LIFECYCLE_STATES;
         $fuelTypes       = Vehicle::FUEL_TYPES;
-        $vehicleTypes    = Vehicle::VEHICLE_TYPES;
-        $departments     = Vehicle::DEPARTMENTS;
 
-        return view('vehicles.create', compact('lifecycleStates', 'fuelTypes', 'vehicleTypes', 'departments'));
+        return view('vehicles.create', compact('lifecycleStates', 'fuelTypes'));
     }
 
     /**
-     * Store a newly created vehicle in the registry.
+     * Store a newly created vehicle in MongoDB.
      * POST /vehicles
      */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'plate_number'        => 'required|string|max:30|unique:mongodb.vehicles,plate_number',
-            'engine_number'       => 'required|string|max:50|unique:mongodb.vehicles,engine_number',
-            'chassis_number'      => 'required|string|max:50|unique:mongodb.vehicles,chassis_number',
+            'plate_number'        => 'required|string|max:20|unique:mongodb.vehicles,plate_number',
+            'engine_number'       => 'required|string|max:50',
+            'chassis_number'      => 'required|string|max:50',
             'make'                => 'required|string|max:100',
             'model'               => 'required|string|max:100',
-            'year'                => 'required|integer|min:1980|max:' . (date('Y') + 1),
-            'vehicle_type'        => 'required|in:' . implode(',', Vehicle::VEHICLE_TYPES),
+            'year'                => 'required|integer|min:1990|max:' . (date('Y') + 1),
             'department'          => 'required|string|max:150',
             'lifecycle_state'     => 'required|in:' . implode(',', Vehicle::LIFECYCLE_STATES),
             'fuel_type'           => 'required|in:' . implode(',', Vehicle::FUEL_TYPES),
             'odometer_km'         => 'required|numeric|min:0',
             'fuel_capacity_l'     => 'nullable|numeric|min:0',
-            'acquisition_date'    => 'nullable|date',
             'insurance_expiry'    => 'nullable|date',
             'registration_expiry' => 'nullable|date',
             'next_service_km'     => 'nullable|numeric|min:0',
             'notes'               => 'nullable|string|max:1000',
         ]);
 
-        // Normalize plate number to uppercase
-        $validated['plate_number'] = strtoupper(trim($validated['plate_number']));
-
-        // Initial lifecycle history entry
-        $validated['lifecycle_history'] = [
-            [
-                'from_state'      => 'Initial Registration',
-                'to_state'        => $validated['lifecycle_state'],
-                'reason'          => 'Initial fleet vehicle onboarding',
-                'changed_by_name' => auth()->user()?->name ?? 'Fleet Manager',
-                'changed_by_id'   => auth()->id(),
-                'timestamp'       => now()->toIso8601String(),
-            ]
-        ];
-
         $vehicle = Vehicle::create($validated);
 
         if (class_exists(AuditLog::class)) {
             AuditLog::record(
-                action: 'vehicle.registered',
-                entity: 'Vehicle',
+                action:   'vehicle.created',
+                entity:   'Vehicle',
                 entityId: (string) $vehicle->getKey(),
-                before: null,
-                after: $vehicle->toArray()
+                before:   null,
+                after:    $vehicle->toArray()
             );
         }
 
         return redirect()->route('vehicles.show', $vehicle)
-            ->with('success', "Vehicle [{$vehicle->plate_number}] registered successfully in FleetCare.");
+            ->with('success', "Vehicle [{$vehicle->plate_number}] registered successfully.");
     }
 
     /**
-     * Display comprehensive details for a vehicle.
-     * GET /vehicles/{vehicle}
+     * Display the specified vehicle.
+     * GET /vehicles/{vehicle} -> frontend/views/vehicles/show.blade.php
      */
     public function show(Vehicle $vehicle): View
     {
@@ -151,83 +112,56 @@ class VehicleController extends Controller
     }
 
     /**
-     * Show the edit form.
-     * GET /vehicles/{vehicle}/edit
+     * Show the form for editing the specified vehicle.
+     * GET /vehicles/{vehicle}/edit -> frontend/views/vehicles/edit.blade.php
      */
     public function edit(Vehicle $vehicle): View
     {
         $lifecycleStates = Vehicle::LIFECYCLE_STATES;
         $fuelTypes       = Vehicle::FUEL_TYPES;
-        $vehicleTypes    = Vehicle::VEHICLE_TYPES;
-        $departments     = Vehicle::DEPARTMENTS;
 
-        return view('vehicles.edit', compact('vehicle', 'lifecycleStates', 'fuelTypes', 'vehicleTypes', 'departments'));
+        return view('vehicles.edit', compact('vehicle', 'lifecycleStates', 'fuelTypes'));
     }
 
     /**
-     * Update vehicle specifications.
+     * Update the specified vehicle in storage.
      * PUT/PATCH /vehicles/{vehicle}
      */
     public function update(Request $request, Vehicle $vehicle): RedirectResponse
     {
         $validated = $request->validate([
-            'plate_number'        => 'required|string|max:30|unique:mongodb.vehicles,plate_number,' . $vehicle->getKey() . ',_id',
-            'engine_number'       => 'required|string|max:50|unique:mongodb.vehicles,engine_number,' . $vehicle->getKey() . ',_id',
-            'chassis_number'      => 'required|string|max:50|unique:mongodb.vehicles,chassis_number,' . $vehicle->getKey() . ',_id',
+            'plate_number'        => 'required|string|max:20',
+            'engine_number'       => 'required|string|max:50',
+            'chassis_number'      => 'required|string|max:50',
             'make'                => 'required|string|max:100',
             'model'               => 'required|string|max:100',
-            'year'                => 'required|integer|min:1980|max:' . (date('Y') + 1),
-            'vehicle_type'        => 'required|in:' . implode(',', Vehicle::VEHICLE_TYPES),
+            'year'                => 'required|integer|min:1990|max:' . (date('Y') + 1),
             'department'          => 'required|string|max:150',
+            'lifecycle_state'     => 'required|in:' . implode(',', Vehicle::LIFECYCLE_STATES),
             'fuel_type'           => 'required|in:' . implode(',', Vehicle::FUEL_TYPES),
             'odometer_km'         => 'required|numeric|min:0',
             'fuel_capacity_l'     => 'nullable|numeric|min:0',
-            'acquisition_date'    => 'nullable|date',
             'insurance_expiry'    => 'nullable|date',
             'registration_expiry' => 'nullable|date',
             'next_service_km'     => 'nullable|numeric|min:0',
             'notes'               => 'nullable|string|max:1000',
         ]);
 
-        $validated['plate_number'] = strtoupper(trim($validated['plate_number']));
         $before = $vehicle->toArray();
-
         $vehicle->update($validated);
 
         if (class_exists(AuditLog::class)) {
             AuditLog::record(
-                action: 'vehicle.updated',
-                entity: 'Vehicle',
+                action:   'vehicle.updated',
+                entity:   'Vehicle',
                 entityId: (string) $vehicle->getKey(),
-                before: $before,
-                after: $vehicle->fresh()->toArray()
+                before:   $before,
+                after:    $vehicle->fresh()->toArray()
             );
         }
 
         return redirect()->route('vehicles.show', $vehicle)
-            ->with('success', "Vehicle [{$vehicle->plate_number}] specifications updated.");
-    }
-
-    /**
-     * Feature 1 Lifecycle State Transition:
-     * Transition vehicle between Active, In Maintenance, and Retired with reason requirement.
-     * PATCH /vehicles/{vehicle}/state
-     */
-    public function transitionState(Request $request, Vehicle $vehicle): RedirectResponse
-    {
-        $validated = $request->validate([
-            'lifecycle_state' => 'required|in:' . implode(',', Vehicle::LIFECYCLE_STATES),
-            'reason'          => 'required|string|min:4|max:500',
-        ]);
-
-        $vehicle->transitionTo(
-            newState: $validated['lifecycle_state'],
-            reason:   $validated['reason'],
-            actor:    auth()->user()
-        );
-
-        return redirect()->route('vehicles.show', $vehicle)
-            ->with('success', "Vehicle lifecycle status transitioned to [{$validated['lifecycle_state']}].");
+            ->with('success', "Vehicle [{$vehicle->plate_number}] updated successfully.");
     }
 
     /**
@@ -236,15 +170,22 @@ class VehicleController extends Controller
      */
     public function destroy(Vehicle $vehicle): RedirectResponse
     {
-        $vehicle->transitionTo(
-            newState: Vehicle::LIFECYCLE_RETIRED,
-            reason:   'Decommissioned / Deleted from active fleet',
-            actor:    auth()->user()
-        );
-
+        $before = $vehicle->toArray();
+        $vehicle->update(['lifecycle_state' => Vehicle::LIFECYCLE_RETIRED]);
         $vehicle->delete();
 
+        if (class_exists(AuditLog::class)) {
+            AuditLog::record(
+                action:   'vehicle.retired',
+                entity:   'Vehicle',
+                entityId: (string) $vehicle->getKey(),
+                before:   $before,
+                after:    ['lifecycle_state' => Vehicle::LIFECYCLE_RETIRED, 'deleted_at' => now()]
+            );
+        }
+
         return redirect()->route('vehicles.index')
-            ->with('success', "Vehicle [{$vehicle->plate_number}] has been retired from the fleet.");
+            ->with('success', "Vehicle [{$vehicle->plate_number}] has been retired.");
     }
 }
+
