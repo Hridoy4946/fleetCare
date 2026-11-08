@@ -72,6 +72,7 @@
         {{-- Navigation --}}
         <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
 
+            @if(!in_array(auth()->user()?->role, ['internal_client', 'client']))
             {{-- Dashboard --}}
             <x-nav-link href="{{ route('dashboard') }}" :active="request()->routeIs('dashboard')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -100,9 +101,20 @@
                 Drivers
             </x-nav-link>
 
+            @endif
+
+            {{-- Feature 6: clients see their own requests; Fleet Managers review all requests. --}}
+            @if(in_array(auth()->user()?->role, ['internal_client', 'client', 'fleet_manager']))
+            <x-nav-link href="{{ route('bookings.index') }}" :active="request()->routeIs('bookings.*')">
+                {{ auth()->user()->role === 'fleet_manager' ? 'Client Booking Queue' : 'My Transport Bookings' }}
+            </x-nav-link>
+            @endif
+
+            @if(!in_array(auth()->user()?->role, ['internal_client', 'client']))
             {{-- Section: Operations --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Operations</p>
 
+            @if(auth()->user()?->role === 'fleet_manager')
             <x-nav-link href="{{ route('trips.dispatch') }}" :active="request()->routeIs('trips.dispatch')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -110,6 +122,7 @@
                 </svg>
                 Trip Dispatch
             </x-nav-link>
+            @endif
 
             <x-nav-link href="{{ route('trips.index') }}" :active="request()->routeIs('trips.index')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -127,6 +140,7 @@
                 Fuel Logs
             </x-nav-link>
 
+            @if(in_array(auth()->user()?->role, ['super_admin', 'fleet_manager', 'maintenance_staff', 'finance']))
             {{-- Section: Maintenance --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Maintenance</p>
 
@@ -138,6 +152,13 @@
                 </svg>
                 Work Orders
             </x-nav-link>
+
+            <x-nav-link href="{{ route('vendors.index') }}" :active="request()->routeIs('vendors.*')">Vendor Directory</x-nav-link>
+            <x-nav-link href="{{ route('parts.index') }}" :active="request()->routeIs('parts.*')">Spare Parts &amp; Stock</x-nav-link>
+            <x-nav-link href="{{ route('maintenance-alerts.index') }}" :active="request()->routeIs('maintenance-alerts.*')">Maintenance Alerts</x-nav-link>
+            <x-nav-link href="{{ route('tires.index') }}" :active="request()->routeIs('tires.*')">Tires &amp; Tread</x-nav-link>
+
+            @endif
 
             {{-- Section: Analytics --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Analytics</p>
@@ -186,6 +207,7 @@
             </x-nav-link>
             @endif
 
+            @endif {{-- end non-client navigation --}}
         </nav>
 
         {{-- User Profile Footer --}}

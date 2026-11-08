@@ -1,0 +1,12 @@
+@extends('layouts.app')
+@section('title',$vendor->name)
+@section('page-title',$vendor->name)
+@section('content')
+<div class="space-y-5">
+ <div class="bg-white rounded-xl border p-5 flex flex-wrap justify-between gap-4"><div><p class="text-sm text-slate-600">{{ $vendor->category }} · {{ $vendor->phone }} · {{ $vendor->email ?: 'No email' }}</p><p class="text-sm mt-2">{{ $vendor->address }}</p><p class="text-xs text-slate-500">{{ $vendor->notes }}</p></div>@if(in_array(auth()->user()->role,['fleet_manager','maintenance_staff']))<a class="text-sm text-fleet-700 underline" href="{{ route('vendors.edit',$vendor) }}">Edit Vendor</a>@endif</div>
+ <div class="grid grid-cols-2 md:grid-cols-5 gap-3">@foreach(['Performance score'=>($vendor->score===null?'Not rated':$vendor->score.'/100'),'Completed jobs'=>$vendor->jobs_completed??0,'Avg turnaround'=>($vendor->avg_turnaround_days===null?'—':$vendor->avg_turnaround_days.' days'),'On-time rate'=>($vendor->on_time_percent===null?'—':$vendor->on_time_percent.'%'),'Invoice accuracy'=>($vendor->invoice_accuracy_percent===null?'—':$vendor->invoice_accuracy_percent.'%')] as $title=>$value)<div class="p-4 bg-white border rounded-xl"><p class="text-xs text-slate-500">{{ $title }}</p><p class="font-bold text-lg mt-1">{{ $value }}</p></div>@endforeach</div>
+ @if(in_array(auth()->user()->role,['fleet_manager','maintenance_staff']) && !$orders->total())<form method="POST" action="{{ route('vendors.destroy',$vendor) }}" onsubmit="return confirm('Delete vendor with no work-order history?')">@csrf @method('DELETE')<button class="text-sm text-red-700 underline">Delete unused vendor</button></form>@endif
+ <h2 class="font-bold text-lg">Service history</h2>
+ <div class="overflow-x-auto rounded-xl border bg-white"><table class="w-full text-sm"><thead class="bg-slate-100"><tr><th class="p-3 text-left">Work Order</th><th class="p-3 text-left">Service</th><th class="p-3 text-left">Status</th><th class="p-3 text-right">Actual cost</th></tr></thead><tbody>@forelse($orders as $o)<tr class="border-t"><td class="p-3"><a class="text-fleet-600 underline" href="{{ route('maintenance.show',$o) }}">#{{ substr((string)$o->getKey(),-6) }}</a></td><td class="p-3">{{ $o->scope }} — {{ $o->description }}</td><td class="p-3">{{ $o->status }}</td><td class="p-3 text-right">৳{{ number_format($o->cost??0,2) }}</td></tr>@empty<tr><td class="p-5 text-slate-500" colspan="4">No service history.</td></tr>@endforelse</tbody></table></div>{{ $orders->links() }}
+</div>
+@endsection
