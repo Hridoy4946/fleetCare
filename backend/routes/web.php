@@ -79,3 +79,17 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/audit-logs/{auditLog}', [AuditLogController::class, 'show'])->name('audit-logs.show');
 
 });
+
+Route::middleware('auth')->group(function () {
+    Route::get('/vendors', [
+        \App\Http\Controllers\VendorController::class, 'index',
+    ])->name('vendors.index');
+
+    Route::post('/vendors', [
+        \App\Http\Controllers\VendorController::class, 'store',
+    ])->name('vendors.store');
+
+    Route::put('/vendors/{vendor}', [
+        \App\Http\Controllers\VendorController::class, 'update',
+    ])->name('vendors.update');
+});
