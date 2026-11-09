@@ -60,6 +60,11 @@ Route::middleware(['auth'])->group(function () {
     // Maintenance (Work Orders)
     Route::resource('maintenance', MaintenanceController::class);
     Route::patch('/maintenance/{workOrder}/approve',  [MaintenanceController::class, 'approve'])->name('maintenance.approve');
+    Route::patch('/maintenance/{workOrder}/assign-vendor', [MaintenanceController::class, 'assignVendor'])
+        ->name('maintenance.assign-vendor');
+    Route::patch('/maintenance/{workOrder}/start', [MaintenanceController::class, 'startRepair'])
+        ->name('maintenance.start');        
+        
     Route::patch('/maintenance/{workOrder}/complete', [MaintenanceController::class, 'complete'])->name('maintenance.complete');
     Route::post('/maintenance/{workOrder}/parts', [MaintenanceController::class, 'issuePart'])
         ->name('maintenance.parts.issue');
