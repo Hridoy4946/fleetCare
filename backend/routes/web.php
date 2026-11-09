@@ -93,3 +93,17 @@ Route::middleware('auth')->group(function () {
         \App\Http\Controllers\VendorController::class, 'update',
     ])->name('vendors.update');
 });
+
+Route::middleware('auth')->group(function () {
+    Route::get('/inventory', [
+        \App\Http\Controllers\SparePartController::class, 'index',
+    ])->name('inventory.index');
+
+    Route::post('/inventory', [
+        \App\Http\Controllers\SparePartController::class, 'store',
+    ])->name('inventory.store');
+
+    Route::post('/inventory/{part}/receive', [
+        \App\Http\Controllers\SparePartController::class, 'receive',
+    ])->name('inventory.receive');
+});

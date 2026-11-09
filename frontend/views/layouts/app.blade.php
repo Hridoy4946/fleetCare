@@ -96,6 +96,11 @@
                     <span aria-hidden="true">🏪</span>
                     <span>Vendors & Repair Shops</span>
                 </a>
+                <a href="{{ route('inventory.index') }}"
+                class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 {{ request()->routeIs('inventory.*') ? 'bg-blue-700' : '' }}">
+                    <span aria-hidden="true">📦</span>
+                    <span>Spare Parts Inventory</span>
+                </a>
             @endif            
 
             <p class="px-3 pt-4 text-xs font-semibold uppercase tracking-wider text-fleet-400">Reports</p>
