@@ -134,7 +134,12 @@ class VendorPerformanceService
     {
         $allOrders = WorkOrder::where('vendor_id', (string) $vendor->getKey())->get();
 
-        $completedOrders = $allOrders->filter(fn ($wo) => $wo->status === WorkOrder::STATUS_COMPLETED);
+        $completedOrders = $allOrders->filter(
+            fn ($wo) => in_array($wo->status, [
+                WorkOrder::STATUS_COMPLETED,
+                WorkOrder::STATUS_CLOSED,
+            ], true)
+        );
         $qualifyingCount = $completedOrders->count();
 
         // Not Rated if no completed work orders

@@ -206,6 +206,24 @@ class MaintenanceController extends Controller
             ->with('success', 'Repair started.');
     }
 
+    public function closeOrder(
+        Request $request,
+        WorkOrder $workOrder,
+        \App\Services\WorkOrderClosureService $closure
+    ): RedirectResponse {
+        abort_unless($request->user(), 403);
+
+        $closure->close(
+            $workOrder,
+            $request->only('closure_confirmed', 'service_interval_km'),
+            $request->user()
+        );
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Work order closed. Its cost has been posted to the vehicle.');
+    }
+
     public function issuePart(
         Request $request,
         WorkOrder $workOrder,

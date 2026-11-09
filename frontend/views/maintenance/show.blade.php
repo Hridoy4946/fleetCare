@@ -7,6 +7,83 @@
 <div class="max-w-4xl mx-auto space-y-5">
 
     @if(
+        $workOrder->status === \App\Models\WorkOrder::STATUS_COMPLETED
+        && auth()->user()?->is_active
+        && in_array(auth()->user()?->role, [
+            'fleet_manager', 'manager', 'admin', 'super_admin',
+        ], true)
+    )
+        <div class="bg-white border rounded-xl p-6">
+            <h2 class="text-lg font-semibold mb-4">
+                Close work order
+            </h2>
+
+            <p class="text-sm text-slate-600 mb-4">
+                Closing posts the recorded cost to the vehicle.
+                For preventive maintenance, it also updates the next service mileage.
+            </p>
+
+            <form method="POST"
+                action="{{ route('maintenance.close', $workOrder->getKey()) }}"
+                class="space-y-4">
+                @csrf
+                @method('PATCH')
+
+                @if($workOrder->scope === \App\Models\WorkOrder::SCOPE_PREVENTIVE)
+                    <div>
+                        <label for="service_interval_km"
+                            class="block text-sm mb-1">
+                            Distance until next service (km)
+                        </label>
+
+                        <input id="service_interval_km"
+                            name="service_interval_km"
+                            type="number"
+                            min="1"
+                            max="1000000"
+                            step="1"
+                            value="{{ old('service_interval_km', 10000) }}"
+                            required
+                            class="w-full border rounded p-2">
+
+                        <p class="text-xs text-slate-500 mt-1">
+                            Added to the odometer reading recorded at completion.
+                            Confirm the appropriate interval for this vehicle.
+                        </p>
+                    </div>
+                @endif
+
+                <label class="flex items-start gap-2 text-sm">
+                    <input type="checkbox"
+                        name="closure_confirmed"
+                        value="1"
+                        required
+                        class="mt-1">
+                    <span>
+                        I have reviewed the parts, final cost, completion details
+                        and applicable service interval.
+                    </span>
+                </label>
+
+                <button type="submit"
+                        class="bg-green-700 text-white px-4 py-2 rounded">
+                    Close work order
+                </button>
+            </form>
+        </div>
+    @endif
+
+    @if($workOrder->status === \App\Models\WorkOrder::STATUS_CLOSED)
+        <div class="bg-green-50 border rounded-xl p-5">
+            <p class="font-semibold">Work order closed</p>
+            <p class="text-sm mt-1">
+                Cost posted to vehicle:
+                BDT {{ number_format((float) $workOrder->posted_cost, 2) }}
+            </p>
+        </div>
+    @endif
+
+    @if(
         $workOrder->status === \App\Models\WorkOrder::STATUS_IN_PROGRESS
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
