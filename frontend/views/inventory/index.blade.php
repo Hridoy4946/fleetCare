@@ -148,6 +148,12 @@
                                   action="{{ route('inventory.receive', $part->getKey()) }}"
                                   class="mt-3 grid gap-3 md:grid-cols-3">
                                 @csrf
+                                <input
+                                    type="hidden"
+                                    name="request_id"
+                                    value="{{ (string) \Illuminate\Support\Str::uuid() }}"
+                                >
+                                
                                 <label>
                                     Quantity received
                                     <input type="number" name="quantity"

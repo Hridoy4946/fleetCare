@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\SparePart;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
@@ -31,6 +30,7 @@ class InventoryService
         );
 
         $data = Validator::make($input, [
+            'request_id' => ['required', 'uuid'],
             'quantity' => [
                 'required', 'numeric', 'min:0.001', 'max:1000000',
             ],
@@ -51,7 +51,7 @@ class InventoryService
 
         $quantity = round($quantity, 3);
         $unitCost = round((float) $data['unit_cost'], 2);
-        $movementRef = 'MOV-' . Str::uuid();
+        $movementRef = 'MOV-' . strtolower($data['request_id']);
 
         // Uses the local replica-set URI configured in .env.
         $client = new Client(
@@ -81,6 +81,32 @@ class InventoryService
                     $actor
                 ): void {
                     $options = ['session' => $session];
+                    // Reusing the same form must not receive stock twice.
+                    $existing = $movements->findOne(
+                        ['movement_ref' => $movementRef],
+                        $options
+                    );
+
+                    if ($existing) {
+                        $sameReceipt =
+                            (string) $existing['spare_part_id'] === (string) $partId
+                            && (string) $existing['actor_id'] === (string) $actor->getKey()
+                            && $existing['type'] === 'receipt'
+                            && (float) $existing['quantity'] === $quantity
+                            && (float) $existing['unit_cost'] === $unitCost
+                            && $existing['reference'] === $data['reference']
+                            && ($existing['notes'] ?? null) === ($data['notes'] ?? null);
+
+                        if (!$sameReceipt) {
+                            throw ValidationException::withMessages([
+                                'request_id' =>
+                                    'This form was already used for a different receipt. Refresh the inventory page and try again.',
+                            ]);
+                        }
+
+                        // Already recorded: leave the stock and ledger unchanged.
+                        return;
+                    }                    
 
                     $current = $parts->findOne(
                         ['_id' => $partId],

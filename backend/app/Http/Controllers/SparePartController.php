@@ -103,7 +103,13 @@ class SparePartController extends Controller
 
         $reference = $inventory->receive(
             $record,
-            $request->only('quantity', 'unit_cost', 'reference', 'notes'),
+            $request->only(
+                'request_id',
+                'quantity',
+                'unit_cost',
+                'reference',
+                'notes'
+            ),
             $request->user()
         );
 
