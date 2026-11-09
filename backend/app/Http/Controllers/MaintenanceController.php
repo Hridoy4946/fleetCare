@@ -33,7 +33,10 @@ class MaintenanceController extends Controller
 
     public function create(): View
     {
-        $vehicles = Vehicle::orderBy('plate_number')->get();
+        $vehicles = Vehicle::whereIn('lifecycle_state', [
+            Vehicle::LIFECYCLE_ACTIVE,
+            Vehicle::LIFECYCLE_IN_MAINTENANCE,
+        ])->orderBy('plate_number')->get();
         $scopes   = WorkOrder::SCOPES;
 
         return view('maintenance.create', compact('vehicles', 'scopes'));
@@ -54,7 +57,11 @@ class MaintenanceController extends Controller
             'vehicle_id' => [
                 'required',
                 'string',
-                \Illuminate\Validation\Rule::exists(Vehicle::class, '_id'),
+            \Illuminate\Validation\Rule::exists(Vehicle::class, '_id')
+                ->whereIn('lifecycle_state', [
+                    Vehicle::LIFECYCLE_ACTIVE,
+                    Vehicle::LIFECYCLE_IN_MAINTENANCE,
+                ]),
             ],
             'scope' => [
                 'required',
@@ -90,10 +97,113 @@ class MaintenanceController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view(
-            'maintenance.show',
-            compact('workOrder', 'spareParts')
+        $vendors = \App\Models\Vendor::where('is_active', true)
+            ->orderBy('business_name')
+            ->get();
+
+        $assignedVendor = $workOrder->vendor_id
+            ? \App\Models\Vendor::find($workOrder->vendor_id)
+            : null;
+
+        return view('maintenance.show', compact(
+            'workOrder',
+            'spareParts',
+            'vendors',
+            'assignedVendor'
+        ));
+    }
+
+    public function assignVendor(
+        Request $request,
+        WorkOrder $workOrder
+    ): RedirectResponse {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'manager', 'admin', 'super_admin',
+            ], true),
+            403
         );
+
+        $data = $request->validate([
+            'vendor_id' => ['required', 'string'],
+            'scheduled_date' => [
+                'required', 'date_format:Y-m-d', 'after_or_equal:today',
+            ],
+        ]);
+
+        $vendor = \App\Models\Vendor::whereKey($data['vendor_id'])
+            ->where('is_active', true)
+            ->first();
+
+        if (!$vendor) {
+            return back()->withInput()->withErrors([
+                'vendor_id' => 'Choose an existing active vendor.',
+            ]);
+        }
+
+        $updated = WorkOrder::whereKey($workOrder->getKey())
+            ->where('status', WorkOrder::STATUS_APPROVED)
+            ->update([
+                'vendor_id' => (string) $vendor->getKey(),
+                'scheduled_date' => new \MongoDB\BSON\UTCDateTime(
+                    \Carbon\Carbon::parse($data['scheduled_date'])->startOfDay()
+                ),
+                'status' => WorkOrder::STATUS_ASSIGNED,
+            ]);
+
+        if (!$updated) {
+            return back()->withErrors([
+                'status' => 'Only an Approved work order can be assigned.',
+            ]);
+        }
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Work order assigned to vendor.');
+    }
+
+    public function startRepair(
+        Request $request,
+        WorkOrder $workOrder
+    ): RedirectResponse {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'manager', 'admin', 'super_admin',
+            ], true),
+            403
+        );
+
+        $vendor = \App\Models\Vendor::whereKey($workOrder->vendor_id)
+            ->where('is_active', true)
+            ->first();
+
+        if (!$vendor) {
+            return back()->withErrors([
+                'vendor_id' => 'The assigned vendor must exist and be active.',
+            ]);
+        }
+
+        $updated = WorkOrder::whereKey($workOrder->getKey())
+            ->where('status', WorkOrder::STATUS_ASSIGNED)
+            ->where('vendor_id', (string) $vendor->getKey())
+            ->update([
+                'status' => WorkOrder::STATUS_IN_PROGRESS,
+            ]);
+
+        if (!$updated) {
+            return back()->withErrors([
+                'status' =>
+                    'This order has changed or is not Assigned to Vendor. Refresh the page.',
+            ]);
+        }
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Repair started.');
     }
 
     public function issuePart(
@@ -147,16 +257,71 @@ class MaintenanceController extends Controller
             ->with('success', 'Work order approved.');
     }
 
-    public function complete(Request $request, WorkOrder $workOrder): RedirectResponse
-    {
-        $validated = $request->validate([
-            'completed_date'      => 'required|date',
-            'odometer_at_service' => 'required|numeric|min:0',
+    public function complete(
+        Request $request,
+        WorkOrder $workOrder
+    ): RedirectResponse {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'manager', 'admin', 'super_admin',
+            ], true),
+            403
+        );
+
+        $vehicle = Vehicle::findOrFail($workOrder->vehicle_id);
+
+        if ($vehicle->lifecycle_state === Vehicle::LIFECYCLE_RETIRED) {
+            return back()->withErrors([
+                'vehicle_id' => 'A retired vehicle cannot use this repair-completion workflow.',
+            ]);
+        }
+
+        $minimumOdometer = max(
+            (float) ($vehicle->odometer_km ?? 0),
+            (float) ($vehicle->last_service_km ?? 0)
+        );
+
+        $data = $request->validate([
+            'completed_date' => [
+                'required',
+                'date_format:Y-m-d',
+                'after_or_equal:' . $workOrder->created_at->format('Y-m-d'),
+                'before_or_equal:today',
+            ],
+            'odometer_at_service' => [
+                'required',
+                'numeric',
+                'min:' . $minimumOdometer,
+                'max:10000000',
+            ],
+            'invoice_reference' => ['nullable', 'string', 'max:100'],
+            'parts_confirmed' => ['required', 'accepted'],
         ]);
 
-        $workOrder->update(array_merge($validated, ['status' => WorkOrder::STATUS_COMPLETED]));
+        $updated = WorkOrder::whereKey($workOrder->getKey())
+            ->where('status', WorkOrder::STATUS_IN_PROGRESS)
+            ->update([
+                'status' => WorkOrder::STATUS_COMPLETED,
+                'completed_date' => new \MongoDB\BSON\UTCDateTime(
+                    \Carbon\Carbon::parse($data['completed_date'])->startOfDay()
+                ),
+                'odometer_at_service' => (float) $data['odometer_at_service'],
+                'invoice_reference' => $data['invoice_reference'] ?? null,
+                'parts_reviewed_at' => new \MongoDB\BSON\UTCDateTime(),
+                'completed_by' => (string) $request->user()->getKey(),
+            ]);
 
-        return redirect()->route('maintenance.index')->with('success', 'Work order completed.');
+        if (!$updated) {
+            return back()->withErrors([
+                'status' => 'Only an In Progress work order can be completed.',
+            ]);
+        }
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Repair completed.');
     }
 }
 

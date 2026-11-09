@@ -7,6 +7,212 @@
 <div class="max-w-4xl mx-auto space-y-5">
 
     @if(
+        $workOrder->status === \App\Models\WorkOrder::STATUS_IN_PROGRESS
+        && auth()->user()?->is_active
+        && in_array(auth()->user()?->role, [
+            'fleet_manager', 'manager', 'admin', 'super_admin',
+        ], true)
+    )
+        <div class="bg-white border rounded-xl p-6">
+            <h2 class="text-lg font-semibold mb-4">Complete repair</h2>
+
+            <form method="POST"
+                action="{{ route('maintenance.complete', $workOrder->getKey()) }}"
+                class="space-y-4">
+                @csrf
+                @method('PATCH')
+
+                <div>
+                    <label for="completed_date" class="block text-sm mb-1">
+                        Completion date
+                    </label>
+                    <input id="completed_date"
+                        name="completed_date"
+                        type="date"
+                        min="{{ $workOrder->created_at->format('Y-m-d') }}"
+                        max="{{ now()->toDateString() }}"
+                        value="{{ old('completed_date', now()->toDateString()) }}"
+                        required
+                        class="w-full border rounded p-2">
+                </div>
+
+                <div>
+                    <label for="odometer_at_service" class="block text-sm mb-1">
+                        Odometer reading at completion (km)
+                    </label>
+                    <input id="odometer_at_service"
+                        name="odometer_at_service"
+                        type="number"
+                        min="0"
+                        max="10000000"
+                        step="0.1"
+                        value="{{ old('odometer_at_service') }}"
+                        required
+                        class="w-full border rounded p-2">
+                </div>
+
+                <div>
+                    <label for="invoice_reference" class="block text-sm mb-1">
+                        Invoice reference (optional)
+                    </label>
+                    <input id="invoice_reference"
+                        name="invoice_reference"
+                        type="text"
+                        maxlength="100"
+                        value="{{ old('invoice_reference') }}"
+                        class="w-full border rounded p-2">
+                </div>
+
+                <label class="flex items-start gap-2 text-sm">
+                    <input type="checkbox"
+                        name="parts_confirmed"
+                        value="1"
+                        required
+                        class="mt-1">
+                    <span>
+                        I have reviewed the parts list and recorded all parts used.
+                        No further parts can be issued after completion.
+                    </span>
+                </label>
+
+                <button type="submit"
+                        class="bg-green-700 text-white px-4 py-2 rounded">
+                    Complete repair
+                </button>
+            </form>
+        </div>
+    @endif
+
+    @if($workOrder->completed_date)
+        <div class="bg-white border rounded-xl p-5">
+            <p class="font-semibold">Repair completion details</p>
+            <p class="text-sm mt-2">
+                Completed:
+                {{ $workOrder->completed_date->format('d M Y') }}
+            </p>
+            <p class="text-sm">
+                Odometer:
+                {{ number_format((float) $workOrder->odometer_at_service, 1) }} km
+            </p>
+            <p class="text-sm">
+                Invoice: {{ $workOrder->invoice_reference ?: '-' }}
+            </p>
+        </div>
+    @endif
+
+    @if(
+        $workOrder->status === \App\Models\WorkOrder::STATUS_ASSIGNED
+        && auth()->user()?->is_active
+        && in_array(auth()->user()?->role, [
+            'fleet_manager', 'manager', 'admin', 'super_admin',
+        ], true)
+    )
+        <div class="bg-white border rounded-xl p-5">
+            <p class="text-sm text-slate-600 mb-3">
+                Start the repair when the assigned vendor begins work.
+            </p>
+
+            <form method="POST"
+                action="{{ route('maintenance.start', $workOrder->getKey()) }}">
+                @csrf
+                @method('PATCH')
+
+                <button type="submit"
+                        class="bg-blue-700 text-white px-4 py-2 rounded">
+                    Start repair
+                </button>
+            </form>
+        </div>
+    @endif
+
+    @if(
+        $workOrder->status === \App\Models\WorkOrder::STATUS_APPROVED
+        && auth()->user()?->is_active
+        && in_array(auth()->user()?->role, [
+            'fleet_manager', 'manager', 'admin', 'super_admin',
+        ], true)
+    )
+        <div class="bg-white border rounded-xl p-6">
+            <h2 class="text-lg font-semibold mb-4">
+                Assign vendor
+            </h2>
+
+            @if($vendors->isEmpty())
+                <p class="text-sm text-slate-600">
+                    Create an active vendor in Vendors &amp; Repair Shops first.
+                </p>
+            @else
+                <form method="POST"
+                    action="{{ route('maintenance.assign-vendor', $workOrder->getKey()) }}"
+                    class="space-y-4">
+                    @csrf
+                    @method('PATCH')
+
+                    <div>
+                        <label for="assigned_vendor"
+                            class="block text-sm mb-1">
+                            Vendor
+                        </label>
+
+                        <select id="assigned_vendor"
+                                name="vendor_id"
+                                required
+                                class="w-full border rounded p-2">
+                            <option value="">Choose a vendor</option>
+
+                            @foreach($vendors as $vendor)
+                                <option
+                                    value="{{ $vendor->getKey() }}"
+                                    @selected(
+                                        (string) old('vendor_id') ===
+                                        (string) $vendor->getKey()
+                                    )
+                                >
+                                    {{ $vendor->business_name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="scheduled_date"
+                            class="block text-sm mb-1">
+                            Scheduled completion date
+                        </label>
+
+                        <input id="scheduled_date"
+                            name="scheduled_date"
+                            type="date"
+                            min="{{ now()->toDateString() }}"
+                            value="{{ old('scheduled_date', now()->toDateString()) }}"
+                            required
+                            class="w-full border rounded p-2">
+                    </div>
+
+                    <button type="submit"
+                            class="bg-blue-700 text-white px-4 py-2 rounded">
+                        Assign vendor
+                    </button>
+                </form>
+            @endif
+        </div>
+    @endif
+
+    @if($workOrder->vendor_id)
+        <div class="bg-white border rounded-xl p-5">
+            <p class="text-sm text-slate-500">Assigned vendor</p>
+            <p class="font-semibold">
+                {{ $assignedVendor?->business_name ?? 'Vendor unavailable' }}
+            </p>
+
+            <p class="text-sm mt-2">
+                Scheduled completion:
+                {{ $workOrder->scheduled_date?->format('d M Y') ?? '-' }}
+            </p>
+        </div>
+    @endif
+
+    @if(
         in_array($workOrder->status, [
             \App\Models\WorkOrder::STATUS_APPROVED,
             \App\Models\WorkOrder::STATUS_IN_PROGRESS,

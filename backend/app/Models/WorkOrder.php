@@ -25,6 +25,7 @@ class WorkOrder extends Model
 
     public const STATUS_PENDING_APPROVAL = 'Pending Approval';
     public const STATUS_APPROVED         = 'Approved';
+    public const STATUS_ASSIGNED = 'Assigned to Vendor';
     public const STATUS_IN_PROGRESS      = 'In Progress';
     public const STATUS_COMPLETED        = 'Completed';
     public const STATUS_REJECTED         = 'Rejected';
@@ -32,6 +33,7 @@ class WorkOrder extends Model
     public const STATUSES = [
         self::STATUS_PENDING_APPROVAL,
         self::STATUS_APPROVED,
+        self::STATUS_ASSIGNED,
         self::STATUS_IN_PROGRESS,
         self::STATUS_COMPLETED,
         self::STATUS_REJECTED,
