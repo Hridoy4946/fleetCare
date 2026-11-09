@@ -160,6 +160,9 @@ class Vendor extends Model
      */
     public function completedWorkOrders()
     {
-        return $this->workOrders()->where('status', WorkOrder::STATUS_COMPLETED);
+        return $this->workOrders()->whereIn('status', [
+            WorkOrder::STATUS_COMPLETED,
+            WorkOrder::STATUS_CLOSED,
+        ]);
     }
 }
