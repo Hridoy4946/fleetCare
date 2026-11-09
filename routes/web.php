@@ -139,3 +139,6 @@ Route::middleware(['auth'])->group(function () {
 
 });
 
+// Member 4 (Motiur): Features 7, 8, 13, 16, 17 live in routes/motiur.php
+if (file_exists(__DIR__.'/motiur.php')) require __DIR__.'/motiur.php';
+
