@@ -41,34 +41,110 @@ class MaintenanceController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'manager', 'admin', 'super_admin',
+            ], true),
+            403
+        );
+
         $validated = $request->validate([
-            'vehicle_id'  => 'required|string',
-            'scope'       => 'required|in:' . implode(',', WorkOrder::SCOPES),
-            'description' => 'required|string|max:1000',
-            'labor_cost'  => 'nullable|numeric|min:0',
+            'vehicle_id' => [
+                'required',
+                'string',
+                \Illuminate\Validation\Rule::exists(Vehicle::class, '_id'),
+            ],
+            'scope' => [
+                'required',
+                \Illuminate\Validation\Rule::in(WorkOrder::SCOPES),
+            ],
+            'description' => ['required', 'string', 'max:1000'],
+            'labor_cost' => [
+                'nullable', 'numeric', 'min:0', 'max:100000000',
+            ],
         ]);
 
-        $validated['status']       = WorkOrder::STATUS_PENDING_APPROVAL;
-        $validated['requested_by'] = auth()->id();
+        $validated['labor_cost'] = round(
+            (float) ($validated['labor_cost'] ?? 0),
+            2
+        );
+        $validated['cost'] = $validated['labor_cost'];
+        $validated['parts_consumed'] = [];
+        $validated['status'] = WorkOrder::STATUS_PENDING_APPROVAL;
+        $validated['requested_by'] = (string) $request->user()->getKey();
 
-        $workOrder = WorkOrder::create($validated);
+        WorkOrder::create($validated);
 
-        return redirect()->route('maintenance.show', $workOrder)->with('success', 'Work order submitted.');
+        return redirect()
+            ->route('maintenance.index')
+            ->with('success', 'Work order submitted.');
     }
 
-    public function show(WorkOrder $workOrder): View
+    public function show(string $maintenance): View
     {
-        return view('maintenance.show', compact('workOrder'));
+        $workOrder = WorkOrder::findOrFail($maintenance);
+
+        $spareParts = \App\Models\SparePart::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view(
+            'maintenance.show',
+            compact('workOrder', 'spareParts')
+        );
     }
 
-    public function approve(WorkOrder $workOrder): RedirectResponse
-    {
-        $workOrder->update([
-            'status'      => WorkOrder::STATUS_APPROVED,
-            'approved_by' => auth()->id(),
-        ]);
+    public function issuePart(
+        Request $request,
+        WorkOrder $workOrder,
+        \App\Services\WorkOrderInventoryService $inventory
+    ): RedirectResponse {
+        abort_unless($request->user(), 403);
 
-        return back()->with('success', 'Work order approved.');
+        $movementRef = $inventory->issue(
+            $workOrder,
+            $request->only('request_id', 'spare_part_id', 'quantity'),
+            $request->user()
+        );
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Part issued. Movement: ' . $movementRef);
+    }
+    public function approve(
+        Request $request,
+        WorkOrder $workOrder
+    ): RedirectResponse {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'manager', 'admin', 'super_admin',
+            ], true),
+            403
+        );
+
+        // Only change an order that is still awaiting approval.
+        $updated = WorkOrder::whereKey($workOrder->getKey())
+            ->where('status', WorkOrder::STATUS_PENDING_APPROVAL)
+            ->update([
+                'status' => WorkOrder::STATUS_APPROVED,
+                'approved_by' => (string) $request->user()->getKey(),
+            ]);
+
+        if (!$updated) {
+            return redirect()
+                ->route('maintenance.show', $workOrder->getKey())
+                ->withErrors([
+                    'status' => 'This order is no longer pending approval. Check its current status.',
+                ]);
+        }
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Work order approved.');
     }
 
     public function complete(Request $request, WorkOrder $workOrder): RedirectResponse

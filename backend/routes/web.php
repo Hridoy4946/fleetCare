@@ -61,6 +61,8 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('maintenance', MaintenanceController::class);
     Route::patch('/maintenance/{workOrder}/approve',  [MaintenanceController::class, 'approve'])->name('maintenance.approve');
     Route::patch('/maintenance/{workOrder}/complete', [MaintenanceController::class, 'complete'])->name('maintenance.complete');
+    Route::post('/maintenance/{workOrder}/parts', [MaintenanceController::class, 'issuePart'])
+        ->name('maintenance.parts.issue');
 
     // Fuel Logs
     Route::resource('fuel-logs', FuelLogController::class)->except(['edit', 'update', 'destroy']);
