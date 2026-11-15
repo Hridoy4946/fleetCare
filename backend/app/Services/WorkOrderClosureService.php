@@ -22,13 +22,14 @@ class WorkOrderClosureService
         abort_unless(
             $actor->is_active
             && in_array($actor->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin', 
             ], true),
             403
         );
 
         $data = Validator::make($input, [
             'closure_confirmed' => ['required', 'accepted'],
+            'service_interval_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'service_interval_km' => [
                 'nullable', 'numeric', 'min:1', 'max:1000000',
             ],
@@ -170,6 +171,14 @@ class WorkOrderClosureService
                         }
 
                         $interval = (float) $interval;
+                        if (isset($vehicle['last_service_at']) && $vehicle['last_service_at'] instanceof UTCDateTime
+                            && $vehicle['last_service_at']->toDateTime() > $order['completed_date']->toDateTime()) {
+                            throw ValidationException::withMessages(['status' => 'A newer preventive service is already recorded.']);
+                        }
+                        $vehicleChanges['last_service_at'] = $order['completed_date'];
+                        $nextDate = $order['completed_date']->toDateTime();
+                        $nextDate->modify('+' . (int) $data['service_interval_days'] . ' days');
+                        $vehicleChanges['next_service_at'] = new UTCDateTime($nextDate);
                         $vehicleChanges['last_service_km'] = $serviceKm;
                         $vehicleChanges['next_service_km'] =
                             $serviceKm + $interval;
@@ -193,6 +202,7 @@ class WorkOrderClosureService
                             'cost_posted_at' => $timestamp,
                             'posted_cost' => $cost,
                             'service_interval_km' => $interval,
+                            'service_interval_days' => $interval !== null ? (int)$data['service_interval_days'] : null,
                             'updated_at' => $timestamp,
                         ]],
                         $options

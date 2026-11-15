@@ -12,6 +12,7 @@ $app = Application::configure(basePath: dirname(__DIR__, 2))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->alias(['fleet.operations' => \App\Http\Middleware\FleetOperations::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions) {

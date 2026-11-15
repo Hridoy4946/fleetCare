@@ -138,6 +138,11 @@
                         </div>
                     </div>
 
+                    <details class="mt-3"><summary class="text-blue-700 cursor-pointer">Edit catalog settings</summary>
+                    <form method="POST" action="{{ route('inventory.update',$part->getKey()) }}" class="grid md:grid-cols-4 gap-3 mt-3">@csrf @method('PUT')
+                    <label>Reorder level<input required type="number" name="reorder_level" min="0" step="{{ $part->unit==='litre' ? '0.001' : '1' }}" value="{{ $part->reorder_level }}" class="border w-full p-2"></label>
+                    <label>Catalog unit cost<input required type="number" name="unit_cost" min="0" step="0.01" value="{{ $part->unit_cost }}" class="border w-full p-2"></label>
+                    <label>Location<input name="location" maxlength="100" value="{{ $part->location }}" class="border w-full p-2"></label><button class="bg-blue-700 text-white p-2 rounded">Update catalog</button></form></details>
                     @if($part->is_active)
                         <details class="mt-3">
                             <summary class="cursor-pointer font-medium text-blue-700">

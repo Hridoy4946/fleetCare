@@ -132,7 +132,9 @@
         <h2 class="mb-4 text-lg font-semibold">Vendor directory</h2>
 
         <form method="GET" action="{{ route('vendors.index') }}"
-              class="mb-4 flex gap-2">
+              class="mb-4 flex flex-wrap gap-2">
+            <select name="type" aria-label="Vendor type" class="border rounded p-2"><option value="">All types</option>@foreach(\App\Models\Vendor::TYPES as $key=>$label)<option value="{{ $key }}" @selected(request('type')===$key)>{{ $label }}</option>@endforeach</select>
+            <select name="active" aria-label="Vendor status" class="border rounded p-2"><option value="">All statuses</option><option value="1" @selected(request('active')==='1')>Active</option><option value="0" @selected(request('active')==='0')>Inactive</option></select>
             <input name="search"
                    value="{{ request('search') }}"
                    placeholder="Search name, contact, phone, email or reference"
@@ -165,7 +167,7 @@
                         <tr class="border-b">
                             <td class="p-3">
                                 <div class="font-semibold">
-                                    {{ $vendor->business_name }}
+                                    <a class="text-blue-700 hover:underline" href="{{ route('vendors.show',$vendor) }}">{{ $vendor->business_name }}</a>
                                 </div>
                                 <div class="text-xs text-slate-500">
                                     {{ $vendor->vendor_ref }}

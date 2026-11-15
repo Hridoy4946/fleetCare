@@ -16,7 +16,7 @@ class VendorController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin',
             ], true),
             403
         );
@@ -31,10 +31,14 @@ class VendorController extends Controller
         $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'edit' => ['nullable', 'string'],
+            'type' => ['nullable', Rule::in(array_keys(Vendor::TYPES))],
+            'active' => ['nullable', 'in:0,1'],
         ]);
 
-        $vendors = Vendor::search($request->input('search'))
-            ->orderBy('business_name')
+        $query = Vendor::search($request->input('search'));
+        if($request->filled('type')) $query->where('vendor_type',$request->input('type'));
+        if($request->filled('active')) $query->where('is_active',$request->input('active')==='1');
+        $vendors = $query->orderBy('business_name')
             ->paginate(10)
             ->withQueryString();
 
@@ -75,6 +79,14 @@ class VendorController extends Controller
 
         return redirect()->route('vendors.index')
             ->with('success', 'Vendor updated successfully.');
+    }
+
+    public function show(Request $request, Vendor $vendor, VendorPerformanceService $performance)
+    {
+        $this->authorizeManager($request);
+        $score=$performance->calculate($vendor);
+        $orders=\App\Models\WorkOrder::where('vendor_id',(string)$vendor->getKey())->orderByDesc('created_at')->paginate(15);
+        return view('vendors.show',compact('vendor','score','orders'));
     }
 
     private function validatedData(Request $request): array

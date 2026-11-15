@@ -49,16 +49,26 @@ class AnalyticsController extends Controller
 
     public function costPerKm(Request $request): View
     {
+        $request->validate(['from'=>'nullable|date_format:Y-m-d','to'=>'nullable|date_format:Y-m-d|after_or_equal:from']);
         $from = $request->input('from') ? Carbon::parse($request->input('from')) : now()->subMonth();
         $to   = $request->input('to') ? Carbon::parse($request->input('to')) : now();
 
-        $summary = $this->fuelService->fleetEfficiencySummary($from, $to);
+        $summary = $this->fuelService->fleetEfficiencySummary($from, $to)->map(function ($row) use ($from,$to) {
+            $id=(string)$row['vehicle']->getKey();
+            $row['maintenance_cost']=(float)WorkOrder::where('vehicle_id',$id)->where('status',WorkOrder::STATUS_CLOSED)
+                ->whereBetween('cost_posted_at',[$from->copy()->startOfDay(),$to->copy()->endOfDay()])->sum('posted_cost');
+            $row['tire_cost']=(float)\App\Models\TireEvent::where('vehicle_id',$id)
+                ->whereBetween('created_at',[$from->copy()->startOfDay(),$to->copy()->endOfDay()])->sum('posted_cost');
+            $row['total_cost']=$row['total_fuel_cost']+$row['maintenance_cost']+$row['tire_cost'];
+            $row['cost_per_km']=$row['total_km']>0 ? $row['total_cost']/$row['total_km'] : null;
+            return $row;
+        });
 
         $fleetAggregate = [
             'total_km'          => $summary->sum('total_km'),
             'total_fuel_cost'   => $summary->sum('total_fuel_cost'),
             'total_litres'      => $summary->sum('total_litres'),
-            'fleet_cost_per_km' => $summary->sum('total_km') > 0 ? $summary->sum('total_fuel_cost') / $summary->sum('total_km') : null,
+            'fleet_cost_per_km' => $summary->sum('total_km') > 0 ? $summary->sum('total_cost') / $summary->sum('total_km') : null,
         ];
 
         return view('analytics.cost_per_km', compact('summary', 'fleetAggregate', 'from', 'to'));

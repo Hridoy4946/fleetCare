@@ -80,6 +80,7 @@ class Vehicle extends Model
     ];
 
     protected $fillable = [
+        'last_service_at', 'next_service_at',
         'plate_number',
         'engine_number',
         'chassis_number',
@@ -104,6 +105,10 @@ class Vehicle extends Model
     ];
 
     protected $casts = [
+        'last_service_at' => 'datetime',
+        'next_service_at' => 'datetime',
+        'total_maintenance_cost' => 'float',
+        'total_tire_cost' => 'float',
         'year'                => 'integer',
         'odometer_km'         => 'float',
         'fuel_capacity_l'     => 'float',
