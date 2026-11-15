@@ -48,7 +48,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin',
             ], true),
             403
         );
@@ -67,6 +67,7 @@ class MaintenanceController extends Controller
                 'required',
                 \Illuminate\Validation\Rule::in(WorkOrder::SCOPES),
             ],
+            'estimated_cost' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'description' => ['required', 'string', 'max:1000'],
             'labor_cost' => [
                 'nullable', 'numeric', 'min:0', 'max:100000000',
@@ -82,7 +83,7 @@ class MaintenanceController extends Controller
         $validated['status'] = WorkOrder::STATUS_PENDING_APPROVAL;
         $validated['requested_by'] = (string) $request->user()->getKey();
 
-        WorkOrder::create($validated);
+        app(\App\Services\WorkOrderCreationService::class)->create($validated);
 
         return redirect()
             ->route('maintenance.index')
@@ -121,7 +122,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin',
             ], true),
             403
         );
@@ -172,7 +173,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin',
             ], true),
             403
         );
@@ -215,7 +216,7 @@ class MaintenanceController extends Controller
 
         $closure->close(
             $workOrder,
-            $request->only('closure_confirmed', 'service_interval_km'),
+            $request->only('closure_confirmed', 'service_interval_km', 'service_interval_days'),
             $request->user()
         );
 
@@ -241,6 +242,16 @@ class MaintenanceController extends Controller
             ->route('maintenance.show', $workOrder->getKey())
             ->with('success', 'Part issued. Movement: ' . $movementRef);
     }
+    public function reject(Request $request, WorkOrder $workOrder): RedirectResponse
+    {
+        $d=$request->validate(['reason'=>'required|string|max:1000']);
+        $updated=WorkOrder::whereKey($workOrder->getKey())->where('status',WorkOrder::STATUS_PENDING_APPROVAL)
+            ->update(['status'=>WorkOrder::STATUS_REJECTED,'rejection_reason'=>$d['reason'],'rejected_by'=>(string)$request->user()->getKey()]);
+        if(!$updated) return back()->withErrors(['status'=>'Only a pending order can be rejected.']);
+        AuditLog::record('work_order.rejected','WorkOrder',(string)$workOrder->getKey(),['status'=>WorkOrder::STATUS_PENDING_APPROVAL],['status'=>WorkOrder::STATUS_REJECTED,'reason'=>$d['reason']],$request->user());
+        return back()->with('success','Work order rejected.');
+    }
+
     public function approve(
         Request $request,
         WorkOrder $workOrder
@@ -249,7 +260,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin',
             ], true),
             403
         );
@@ -283,7 +294,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin',
             ], true),
             403
         );

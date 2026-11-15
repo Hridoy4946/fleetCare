@@ -89,7 +89,7 @@
                 Maintenance & WOs
             </a>
             @if(auth()->check() && in_array(auth()->user()->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin'
+                'fleet_manager', 'manager', 'admin'
             ], true))
                 <a href="{{ route('vendors.index') }}"
                 class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 {{ request()->routeIs('vendors.*') ? 'bg-blue-700' : '' }}">
@@ -101,6 +101,9 @@
                     <span aria-hidden="true">📦</span>
                     <span>Spare Parts Inventory</span>
                 </a>
+                @foreach(['maintenance-alerts.index'=>'Maintenance Alerts','inventory.reorder'=>'Reorder Alerts','inventory.ledger'=>'Warehouse Ledger','tires.index'=>'Tire Lifecycle'] as $navRoute=>$navLabel)
+                <a href="{{ route($navRoute) }}" class="flex px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 {{ request()->routeIs($navRoute) ? 'bg-blue-700' : '' }}">{{ $navLabel }}</a>
+                @endforeach
             @endif            
 
             <p class="px-3 pt-4 text-xs font-semibold uppercase tracking-wider text-fleet-400">Reports</p>
@@ -121,8 +124,8 @@
                     FC
                 </div>
                 <div class="truncate text-xs">
-                    <p class="font-semibold text-white truncate">Fleet Manager</p>
-                    <p class="text-fleet-400 truncate">admin@fleetcare.app</p>
+                    <p class="font-semibold text-white truncate">{{ auth()->user()?->name }}</p>
+                    <p class="text-fleet-400 truncate">{{ auth()->user()?->email }}</p>
                 </div>
             </div>
         </div>

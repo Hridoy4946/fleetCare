@@ -22,6 +22,8 @@
               action="{{ route('maintenance.store') }}"
               class="space-y-5">
             @csrf
+            <div><label class="block text-sm">Estimated TOTAL cost including parts (BDT)</label>
+            <input class="w-full border rounded p-2" type="number" name="estimated_cost" min="0" max="100000000" step="0.01" value="{{ old('estimated_cost', 0) }}" required></div>
 
             <div>
                 <label for="vehicle_id" class="block text-sm mb-1">

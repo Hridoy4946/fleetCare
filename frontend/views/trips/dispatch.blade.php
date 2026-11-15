@@ -4,6 +4,7 @@
 @section('page-title', 'Dispatch Vehicle')
 
 @section('content')
+@include('partials.module-errors')
 <div class="max-w-xl bg-white p-6 rounded-xl shadow-sm ring-1 ring-slate-200">
     <form method="POST" action="{{ route('trips.store-dispatch') }}" class="space-y-4">
         @csrf

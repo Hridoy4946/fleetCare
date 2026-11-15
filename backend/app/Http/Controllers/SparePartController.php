@@ -16,7 +16,7 @@ class SparePartController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin',
             ], true),
             403
         );
@@ -85,11 +85,44 @@ class SparePartController extends Controller
             'location' => ['nullable', 'string', 'max:100'],
         ]);
 
+        if ($data['unit'] !== 'litre' && (float)$data['reorder_level'] != round((float)$data['reorder_level'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['reorder_level'=>'Use a whole number for this unit.']);
+        }
+        $data['reorder_level']=round((float)$data['reorder_level'],3);
         $data['is_active'] = true;
         SparePart::create($data);
 
         return redirect()->route('inventory.index')
             ->with('success', 'Part created with zero stock. Use Receive stock to add quantities.');
+    }
+
+    public function ledger(Request $request)
+    {
+        $d=$request->validate(['part'=>'nullable|string|max:100','type'=>'nullable|in:receipt,issue','from'=>'nullable|date_format:Y-m-d','to'=>'nullable|date_format:Y-m-d|after_or_equal:from']);
+        $q=StockMovement::query();
+        if($request->filled('part')) $q->whereIn('spare_part_id',SparePart::search($d['part'])->get()->map(fn($p)=>(string)$p->getKey())->all());
+        if($request->filled('type')) $q->where('type',$d['type']);
+        if($request->filled('from')) $q->where('created_at','>=',\Carbon\Carbon::parse($d['from'])->startOfDay());
+        if($request->filled('to')) $q->where('created_at','<=',\Carbon\Carbon::parse($d['to'])->endOfDay());
+        $movements=$q->orderByDesc('created_at')->paginate(30)->withQueryString();
+        $parts=SparePart::whereIn('_id',$movements->pluck('spare_part_id')->unique()->all())->get()->keyBy(fn($p)=>(string)$p->getKey());
+        return view('inventory.ledger',compact('movements','parts'));
+    }
+    public function reorder()
+    {
+        // Evaluate as numbers; legacy reorder levels may be stored as strings.
+        $parts=SparePart::where('is_active',true)->orderBy('name')->get()->filter(fn($p)=>$p->isLowStock());
+        return view('inventory.reorder',compact('parts'));
+    }
+    public function update(Request $request, string $part)
+    {
+        $p=SparePart::findOrFail($part);
+        $data=$request->validate(['reorder_level'=>'required|numeric|min:0|max:1000000','unit_cost'=>'required|numeric|min:0|max:100000000','location'=>'nullable|string|max:100']);
+        if($p->unit!=='litre' && (float)$data['reorder_level']!=round((float)$data['reorder_level'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['reorder_level'=>'Use a whole number for this unit.']);
+        }
+        $p->update($data);
+        return back()->with('success','Catalog settings updated. Historical movement costs are unchanged.');
     }
 
     public function receive(

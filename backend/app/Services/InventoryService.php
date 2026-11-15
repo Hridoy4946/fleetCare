@@ -24,7 +24,7 @@ class InventoryService
                 'fleet_manager',
                 'manager',
                 'admin',
-                'super_admin',
+                
             ], true),
             403
         );

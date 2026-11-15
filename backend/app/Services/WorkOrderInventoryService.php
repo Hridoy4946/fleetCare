@@ -21,7 +21,7 @@ class WorkOrderInventoryService
         abort_unless(
             $actor->is_active
             && in_array($actor->role, [
-                'fleet_manager', 'manager', 'admin', 'super_admin',
+                'fleet_manager', 'manager', 'admin', 
             ], true),
             403
         );

@@ -44,6 +44,14 @@ class DispatchService
             $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] is currently [{$vehicle->lifecycle_state}]. Vehicles can only be dispatched when Active.";
         }
 
+        $maintenance = app(MaintenanceThresholdService::class)->evaluate($vehicle);
+        if ($maintenance['blocked']) $this->errors[] = 'Dispatch blocked: ' . implode('; ', $maintenance['messages']);
+        if (\App\Models\WorkOrder::where('vehicle_id', $vehicleId)->whereIn('status', [
+            \App\Models\WorkOrder::STATUS_ASSIGNED, \App\Models\WorkOrder::STATUS_IN_PROGRESS,
+        ])->exists()) $this->errors[] = 'Dispatch blocked: repair work is assigned or in progress.';
+        if (\App\Models\Tire::where('vehicle_id', $vehicleId)->where('status', 'Installed')
+            ->where('replacement_required', true)->exists()) $this->errors[] = 'Dispatch blocked: an installed tire requires replacement.';
+
         // 2. Active trip check on vehicle
         $activeVehicleTrip = Trip::where('vehicle_id', $vehicleId)
             ->whereIn('status', [Trip::STATUS_IN_PROGRESS, Trip::STATUS_SCHEDULED])

@@ -4,13 +4,16 @@
 @section('page-title', 'Work Order Details')
 
 @section('content')
+@if($workOrder->status === \App\Models\WorkOrder::STATUS_PENDING_APPROVAL)
+<details class="bg-white border rounded p-4 mb-4"><summary class="text-red-700 cursor-pointer">Reject pending work order</summary><form method="POST" action="{{ route('maintenance.reject',$workOrder) }}" class="flex gap-3 mt-3">@csrf @method('PATCH')<input required name="reason" maxlength="1000" placeholder="Reason for rejection" class="border p-2 flex-1"><button class="bg-red-700 text-white rounded p-2">Reject work order</button></form></details>
+@endif
 <div class="max-w-4xl mx-auto space-y-5">
 
     @if(
         $workOrder->status === \App\Models\WorkOrder::STATUS_COMPLETED
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'manager', 'admin', 'super_admin',
+            'fleet_manager', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-6">
@@ -53,7 +56,9 @@
                     </div>
                 @endif
 
-                <label class="flex items-start gap-2 text-sm">
+                <div><label class="block text-sm">Next service interval (days; preventive orders)</label>
+<input class="w-full border rounded p-2" type="number" name="service_interval_days" min="1" max="3650" value="{{ old('service_interval_days', 180) }}" required></div>
+<label class="flex items-start gap-2 text-sm">
                     <input type="checkbox"
                         name="closure_confirmed"
                         value="1"
@@ -87,7 +92,7 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_IN_PROGRESS
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'manager', 'admin', 'super_admin',
+            'fleet_manager', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-6">
@@ -181,7 +186,7 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_ASSIGNED
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'manager', 'admin', 'super_admin',
+            'fleet_manager', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-5">
@@ -206,7 +211,7 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_APPROVED
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'manager', 'admin', 'super_admin',
+            'fleet_manager', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-6">
@@ -296,7 +301,7 @@
         ], true)
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'manager', 'admin', 'super_admin',
+            'fleet_manager', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-6">
@@ -399,7 +404,7 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_PENDING_APPROVAL
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'manager', 'admin', 'super_admin',
+            'fleet_manager', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-5">

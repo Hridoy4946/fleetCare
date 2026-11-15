@@ -12,25 +12,25 @@ class FuelEfficiencyService
 {
     public function fleetEfficiencySummary(?Carbon $from = null, ?Carbon $to = null): Collection
     {
-        $vehicles = Vehicle::where('lifecycle_state', '!=', Vehicle::LIFECYCLE_RETIRED)->get();
+        $vehicles = Vehicle::all();
 
         return $vehicles->map(function (Vehicle $vehicle) use ($from, $to) {
             $id = (string) $vehicle->getKey();
 
             $fuelQuery = FuelLog::where('vehicle_id', $id);
-            if ($from) $fuelQuery->where('filled_at', '>=', $from->startOfDay());
-            if ($to)   $fuelQuery->where('filled_at', '<=', $to->endOfDay());
+            if ($from) $fuelQuery->where('filled_at', '>=', $from->copy()->startOfDay());
+            if ($to)   $fuelQuery->where('filled_at', '<=', $to->copy()->endOfDay());
 
             $logs          = $fuelQuery->get();
             $totalLitres   = (float) $logs->sum('litres_filled');
             $totalFuelCost = (float) $logs->sum('total_cost');
 
             $tripQuery = Trip::where('vehicle_id', $id)->where('status', Trip::STATUS_COMPLETED);
-            if ($from) $tripQuery->where('actual_end_time', '>=', $from->startOfDay());
-            if ($to)   $tripQuery->where('actual_end_time', '<=', $to->endOfDay());
+            if ($from) $tripQuery->where('actual_end_time', '>=', $from->copy()->startOfDay());
+            if ($to)   $tripQuery->where('actual_end_time', '<=', $to->copy()->endOfDay());
 
             $trips   = $tripQuery->whereNotNull('start_odometer_km')->whereNotNull('end_odometer_km')->get();
-            $totalKm = $trips->sum(fn (Trip $t) => $t->end_odometer_km - $t->start_odometer_km);
+            $totalKm = $trips->sum(fn (Trip $t) => max(0, $t->end_odometer_km - $t->start_odometer_km));
 
             return [
                 'vehicle'         => $vehicle,

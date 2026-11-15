@@ -42,6 +42,7 @@ class WorkOrder extends Model
     ];
 
     protected $fillable = [
+        'estimated_cost',
         'vehicle_id',
         'vendor_id',
         'requested_by',
@@ -61,6 +62,9 @@ class WorkOrder extends Model
     ];
 
     protected $casts = [
+        'estimated_cost' => 'float',
+        'closed_at' => 'datetime',
+        'cost_posted_at' => 'datetime',
         'parts_consumed'      => 'array',
         'attachments'         => 'array',
         'labor_cost'          => 'float',
