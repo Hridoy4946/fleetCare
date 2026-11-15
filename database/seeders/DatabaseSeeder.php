@@ -47,72 +47,85 @@ class DatabaseSeeder extends Seeder
 // ---------------------------------------------------------------------------
 // UserSeeder
 // ---------------------------------------------------------------------------
+
 class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        User::truncate();
         $this->command->info('   Seeding users…');
 
         $users = [
             [
-                'name'      => 'System Administrator',
-                'email'     => 'admin@fleetcare.app',
-                'password'  => Hash::make('password'),
-                'role'      => User::ROLE_SUPER_ADMIN,
-                'department'=> 'IT',
-                'is_active' => true,
+                'name'       => 'System Administrator',
+                'email'      => 'admin@fleetcare.app',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_SUPER_ADMIN,
+                'department' => 'IT',
+                'is_active'  => true,
             ],
             [
-                'name'      => 'Rafiq Hossain',
-                'email'     => 'fleet.manager@fleetcare.app',
-                'password'  => Hash::make('password'),
-                'role'      => User::ROLE_FLEET_MANAGER,
-                'department'=> 'Admin & Fleet',
-                'is_active' => true,
+                'name'       => 'Rafiq Hossain',
+                'email'      => 'fleet.manager@fleetcare.app',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_FLEET_MANAGER,
+                'department' => 'Admin & Fleet',
+                'is_active'  => true,
             ],
             [
-                'name'      => 'Nasreen Sultana',
-                'email'     => 'finance@fleetcare.app',
-                'password'  => Hash::make('password'),
-                'role'      => User::ROLE_FINANCE,
-                'department'=> 'Finance',
-                'is_active' => true,
+                'name'       => 'Nasreen Sultana',
+                'email'      => 'finance@fleetcare.app',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_FINANCE,
+                'department' => 'Finance',
+                'is_active'  => true,
             ],
             [
-                'name'      => 'Karim Uddin',
-                'email'     => 'maintenance@fleetcare.app',
-                'password'  => Hash::make('password'),
-                'role'      => User::ROLE_MAINTENANCE_STAFF,
-                'department'=> 'Workshop',
-                'is_active' => true,
-            ],
-            // Driver accounts — linked to Driver documents below
-            [
-                'name'      => 'Mohammad Alam',
-                'email'     => 'driver1@fleetcare.app',
-                'password'  => Hash::make('password'),
-                'role'      => User::ROLE_DRIVER,
-                'department'=> 'Admin & Fleet',
-                'is_active' => true,
+                'name'       => 'Karim Uddin',
+                'email'      => 'maintenance@fleetcare.app',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_MAINTENANCE_STAFF,
+                'department' => 'Workshop',
+                'is_active'  => true,
             ],
             [
-                'name'      => 'Sumon Chandra',
-                'email'     => 'driver2@fleetcare.app',
-                'password'  => Hash::make('password'),
-                'role'      => User::ROLE_DRIVER,
-                'department'=> 'Admin & Fleet',
-                'is_active' => true,
+                'name'       => 'Mohammad Alam',
+                'email'      => 'driver1@fleetcare.app',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_DRIVER,
+                'department' => 'Admin & Fleet',
+                'is_active'  => true,
+            ],
+            [
+                'name'       => 'Sumon Chandra',
+                'email'      => 'driver2@fleetcare.app',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_DRIVER,
+                'department' => 'Admin & Fleet',
+                'is_active'  => true,
+            ],
+
+            // Client account
+            [
+                'name'       => 'Samantha',
+                'email'      => 'client1@fleetcare.app',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_CLIENT,
+                'department' => 'Client',
+                'is_active'  => true,
             ],
         ];
 
         foreach ($users as $userData) {
-            User::create($userData);
+            User::updateOrCreate(
+                ['email' => $userData['email']],
+                $userData
+            );
         }
 
         $this->command->line('   Users seeded: ' . count($users));
     }
 }
+
 
 
 // ---------------------------------------------------------------------------
@@ -436,4 +449,3 @@ class FuelLogSeeder extends Seeder
         $this->command->line('   Fuel logs seeded: ' . count($logs));
     }
 }
-

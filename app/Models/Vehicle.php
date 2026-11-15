@@ -35,7 +35,7 @@ class Vehicle extends Model
     use HasFactory, SoftDeletes;
 
     /** MongoDB collection name */
-    protected $collection = 'vehicles';
+    protected $table = 'vehicles';
 
     /** MongoDB connection */
     protected $connection = 'mongodb';
@@ -64,6 +64,7 @@ class Vehicle extends Model
      * @var array<string>
      */
     protected $fillable = [
+        'last_service_at', 'next_service_at', 'total_maintenance_cost', 'total_tire_cost',
         'plate_number',
         'engine_number',
         'chassis_number',
@@ -78,6 +79,11 @@ class Vehicle extends Model
         'insurance_expiry',
         'registration_expiry',
         'last_service_km',
+        'service_interval_km',
+        'service_interval_days',
+        'last_service_date',
+        'next_service_date',
+        'maintenance_cost_total',
         'next_service_km',
         'documents',         // array of { type, url, uploaded_at }
         'telematics_device_id',
@@ -90,11 +96,18 @@ class Vehicle extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'last_service_at'=>'datetime', 'next_service_at'=>'datetime',
+        'total_maintenance_cost'=>'float', 'total_tire_cost'=>'float',
         'year'                => 'integer',
         'odometer_km'         => 'float',
         'fuel_capacity_l'     => 'float',
         'last_service_km'     => 'float',
         'next_service_km'     => 'float',
+        'service_interval_km' => 'float',
+        'service_interval_days' => 'integer',
+        'last_service_date'  => 'datetime',
+        'next_service_date'  => 'datetime',
+        'maintenance_cost_total' => 'float',
         'insurance_expiry'    => 'datetime',
         'registration_expiry' => 'datetime',
         'documents'           => 'array',
@@ -170,4 +183,3 @@ class Vehicle extends Model
             && ! $this->isInsuranceExpired();
     }
 }
-

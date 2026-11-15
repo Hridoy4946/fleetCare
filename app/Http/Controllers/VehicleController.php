@@ -104,10 +104,16 @@ class VehicleController extends Controller
             'insurance_expiry'    => 'nullable|date',
             'registration_expiry' => 'nullable|date',
             'next_service_km'     => 'nullable|numeric|min:0',
+            'last_service_km'     => 'nullable|numeric|min:0',
+            'service_interval_km' => 'nullable|numeric|min:1',
+            'service_interval_days' => 'nullable|integer|min:1|max:3650',
+            'last_service_at' => 'nullable|date',
+            'next_service_at' => 'nullable|date',
             'notes'               => 'nullable|string|max:1000',
         ]);
 
         $vehicle = Vehicle::create($validated);
+        $this->maintenanceService->scanVehicle($vehicle);
 
         AuditLog::record(
             action:   'vehicle.created',
@@ -134,7 +140,7 @@ class VehicleController extends Controller
         $vehicle->load([]);  // eager-load virtual relations if needed
 
         $recentTrips    = $vehicle->trips()->orderByDesc('scheduled_time')->limit(5)->get();
-        $openWorkOrders = $vehicle->workOrders()->whereIn('status', ['Approved', 'In Progress'])->get();
+        $openWorkOrders = $vehicle->workOrders()->whereIn('status', ['Assigned to Vendor', 'Approved', 'In Progress'])->get();
 
         $maintenanceDue       = $this->maintenanceService->checkMileageThreshold((string) $vehicle->getKey());
         $approachingThreshold = $this->maintenanceService->isApproachingThreshold((string) $vehicle->getKey());
@@ -189,11 +195,17 @@ class VehicleController extends Controller
             'insurance_expiry'    => 'nullable|date',
             'registration_expiry' => 'nullable|date',
             'next_service_km'     => 'nullable|numeric|min:0',
+            'last_service_km'     => 'nullable|numeric|min:0',
+            'service_interval_km' => 'nullable|numeric|min:1',
+            'service_interval_days' => 'nullable|integer|min:1|max:3650',
+            'last_service_at' => 'nullable|date',
+            'next_service_at' => 'nullable|date',
             'notes'               => 'nullable|string|max:1000',
         ]);
 
         $before = $vehicle->toArray();
         $vehicle->update($validated);
+        $this->maintenanceService->scanVehicle($vehicle->fresh());
 
         AuditLog::record(
             action:   'vehicle.updated',
@@ -235,4 +247,3 @@ class VehicleController extends Controller
             ->with('success', "Vehicle [{$vehicle->plate_number}] has been retired.");
     }
 }
-

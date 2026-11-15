@@ -8,6 +8,11 @@ use App\Http\Controllers\FuelLogController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\VendorController;
+use App\Http\Controllers\SparePartController;
+use App\Http\Controllers\TireController;
+use App\Http\Controllers\MaintenanceAlertController;
+use App\Http\Controllers\ClientBookingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -61,16 +66,25 @@ Route::middleware(['auth'])->group(function () {
     // -----------------------------------------------------------------------
     Route::resource('drivers', DriverController::class);
 
+    // Feature 6 — authenticated internal client booking portal and manager review queue
+    Route::get('/bookings', [ClientBookingController::class, 'index'])->name('bookings.index');
+    Route::get('/bookings/create', [ClientBookingController::class, 'create'])->name('bookings.create');
+    Route::post('/bookings', [ClientBookingController::class, 'store'])->name('bookings.store');
+    Route::get('/bookings/{booking}', [ClientBookingController::class, 'show'])->name('bookings.show');
+    Route::patch('/bookings/{booking}/approve', [ClientBookingController::class, 'approve'])->name('bookings.approve');
+    Route::patch('/bookings/{booking}/reject', [ClientBookingController::class, 'reject'])->name('bookings.reject');
+    Route::patch('/bookings/{booking}/cancel', [ClientBookingController::class, 'cancel'])->name('bookings.cancel');
+
     // -----------------------------------------------------------------------
     // 2C. TRIPS
     // -----------------------------------------------------------------------
     // Standard list & detail
     Route::get('/trips',              [TripController::class, 'index'])->name('trips.index');
-    Route::get('/trips/{trip}',       [TripController::class, 'show'])->name('trips.show');
 
     // Dispatch flow
     Route::get('/trips/dispatch',     [TripController::class, 'dispatchForm'])->name('trips.dispatch');
     Route::post('/trips/dispatch',    [TripController::class, 'storeDispatch'])->name('trips.store-dispatch');
+    Route::get('/trips/{trip}',       [TripController::class, 'show'])->name('trips.show');
 
     // Status mutation
     Route::patch('/trips/{trip}/status', [TripController::class, 'updateStatus'])->name('trips.update-status');
@@ -79,11 +93,22 @@ Route::middleware(['auth'])->group(function () {
     // -----------------------------------------------------------------------
     // 2D. MAINTENANCE (Work Orders)
     // -----------------------------------------------------------------------
-    Route::resource('maintenance', MaintenanceController::class);
+    Route::patch('/maintenance/{workOrder}/reject', [MaintenanceController::class, 'reject'])->name('maintenance.reject')->middleware('fleet.operations');
 
-    // Additional action routes for work order lifecycle transitions
-    Route::patch('/maintenance/{workOrder}/approve',  [MaintenanceController::class, 'approve'])->name('maintenance.approve');
-    Route::patch('/maintenance/{workOrder}/complete', [MaintenanceController::class, 'complete'])->name('maintenance.complete');
+    // Maintenance (Work Orders)
+    Route::resource('maintenance', MaintenanceController::class)->only(['index', 'create', 'store', 'show'])->middleware('fleet.operations');
+    Route::patch('/maintenance/{workOrder}/approve',  [MaintenanceController::class, 'approve'])->name('maintenance.approve')->middleware('fleet.operations');
+    Route::patch('/maintenance/{workOrder}/assign-vendor', [MaintenanceController::class, 'assignVendor'])
+        ->name('maintenance.assign-vendor')->middleware('fleet.operations');
+    Route::patch('/maintenance/{workOrder}/start', [MaintenanceController::class, 'startRepair'])
+        ->name('maintenance.start')->middleware('fleet.operations');
+    Route::patch('/maintenance/{workOrder}/close', [MaintenanceController::class, 'closeOrder'])
+        ->name('maintenance.close')->middleware('fleet.operations');
+
+    Route::patch('/maintenance/{workOrder}/complete', [MaintenanceController::class, 'complete'])->name('maintenance.complete')->middleware('fleet.operations');
+    Route::post('/maintenance/{workOrder}/parts', [MaintenanceController::class, 'issuePart'])
+        ->name('maintenance.parts.issue')->middleware('fleet.operations');
+
 
     // -----------------------------------------------------------------------
     // 2E. FUEL LOGS
@@ -112,3 +137,48 @@ Route::middleware(['auth'])->group(function () {
 
 });
 
+// Member 4 (Motiur): Features 7, 8, 13, 16, 17 live in routes/motiur.php
+if (file_exists(__DIR__.'/motiur.php')) require __DIR__.'/motiur.php';
+
+
+Route::middleware('auth')->group(function () {
+    Route::get('/vendors', [
+        \App\Http\Controllers\VendorController::class, 'index',
+    ])->name('vendors.index')->middleware('fleet.operations');
+
+    Route::post('/vendors', [
+        \App\Http\Controllers\VendorController::class, 'store',
+    ])->name('vendors.store')->middleware('fleet.operations');
+
+    Route::put('/vendors/{vendor}', [
+        \App\Http\Controllers\VendorController::class, 'update',
+    ])->name('vendors.update')->middleware('fleet.operations');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/inventory', [
+        \App\Http\Controllers\SparePartController::class, 'index',
+    ])->name('inventory.index')->middleware('fleet.operations');
+
+    Route::post('/inventory', [
+        \App\Http\Controllers\SparePartController::class, 'store',
+    ])->name('inventory.store')->middleware('fleet.operations');
+
+    Route::post('/inventory/{part}/receive', [
+        \App\Http\Controllers\SparePartController::class, 'receive',
+    ])->name('inventory.receive')->middleware('fleet.operations');
+});
+
+Route::middleware(['auth', 'fleet.operations'])->group(function () {
+    Route::get('/maintenance-alerts', [\App\Http\Controllers\MaintenanceAlertController::class, 'index'])->name('maintenance-alerts.index');
+    Route::put('/maintenance-alerts/{vehicle}', [\App\Http\Controllers\MaintenanceAlertController::class, 'schedule'])->name('maintenance-alerts.schedule');
+    Route::get('/tires', [\App\Http\Controllers\TireController::class, 'index'])->name('tires.index');
+    Route::post('/tires', [\App\Http\Controllers\TireController::class, 'store'])->name('tires.store');
+    Route::post('/tires/{tire}/events', [\App\Http\Controllers\TireController::class, 'change'])->name('tires.change');
+    Route::get('/vendors/{vendor}', [\App\Http\Controllers\VendorController::class, 'show'])->name('vendors.show');
+    Route::get('/inventory-ledger', [\App\Http\Controllers\SparePartController::class, 'ledger'])->name('inventory.ledger');
+    Route::get('/inventory-reorder', [\App\Http\Controllers\SparePartController::class, 'reorder'])->name('inventory.reorder');
+    Route::put('/inventory/{part}', [\App\Http\Controllers\SparePartController::class, 'update'])->name('inventory.update');
+});
+
+Route::get('/parts', fn () => redirect()->route('inventory.index'))->middleware(['auth', 'fleet.operations'])->name('parts.index');
