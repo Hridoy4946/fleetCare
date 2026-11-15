@@ -65,6 +65,18 @@ class DispatchService
                 . "(current state: {$vehicle->lifecycle_state}).";
         }
 
+        // Feature 11: maintenance grace periods are a hard dispatch rule.
+        if (app(\App\Services\MaintenanceThresholdService::class)->shouldBlockDispatch($vehicle)) {
+            $this->errors[] = "Vehicle [{$vehicle->plate_number}] has overdue maintenance beyond the permitted grace period.";
+        }
+
+        if (\App\Models\WorkOrder::where('vehicle_id', $vehicleId)->whereIn('status', [\App\Models\WorkOrder::STATUS_ASSIGNED, \App\Models\WorkOrder::STATUS_IN_PROGRESS])->exists()) {
+            $this->errors[] = 'Vehicle has an assigned or in-progress repair.';
+        }
+        if (\App\Models\Tire::where('vehicle_id', $vehicleId)->where('status', 'Installed')->where('replacement_required', true)->exists()) {
+            $this->errors[] = 'An installed tire requires replacement.';
+        }
+
         // --- Rule 2: Vehicle must have no active trip ----------------------
         $activeVehicleTrip = Trip::where('vehicle_id', $vehicleId)
             ->whereIn('status', [Trip::STATUS_IN_PROGRESS, Trip::STATUS_SCHEDULED])
@@ -174,4 +186,3 @@ class DispatchService
         return $this->errors;
     }
 }
-

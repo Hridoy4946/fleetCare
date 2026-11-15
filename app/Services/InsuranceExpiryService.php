@@ -174,4 +174,3 @@ class InsuranceExpiryService
             ->get();
     }
 }
-

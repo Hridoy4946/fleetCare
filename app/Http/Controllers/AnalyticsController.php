@@ -47,10 +47,13 @@ class AnalyticsController extends Controller
             'trips_this_month'     => Trip::where('scheduled_time', '>=', now()->startOfMonth())->count(),
             'completed_trips'      => Trip::where('status', Trip::STATUS_COMPLETED)->count(),
             'open_work_orders'     => WorkOrder::whereIn('status', [
+                WorkOrder::STATUS_OPEN,
+                WorkOrder::STATUS_PENDING_APPROVAL,
+                WorkOrder::STATUS_ASSIGNED,
                 WorkOrder::STATUS_APPROVED,
                 WorkOrder::STATUS_IN_PROGRESS,
             ])->count(),
-            'pending_approvals'    => WorkOrder::where('status', WorkOrder::STATUS_PENDING_APPROVAL)->count(),
+            'pending_approvals'    => WorkOrder::whereIn('status', [WorkOrder::STATUS_OPEN, WorkOrder::STATUS_PENDING_APPROVAL])->count(),
         ];
 
         // Alert counts
@@ -80,46 +83,34 @@ class AnalyticsController extends Controller
      */
     public function costPerKm(Request $request): View
     {
-        $from = $request->input('from')
-            ? Carbon::parse($request->input('from'))->startOfDay()
-            : now()->subMonth()->startOfDay();
+        $request->validate(['from'=>'nullable|date_format:Y-m-d','to'=>'nullable|date_format:Y-m-d|after_or_equal:from']);
+        $from = $request->input('from') ? Carbon::parse($request->input('from')) : now()->subMonth();
+        $to   = $request->input('to') ? Carbon::parse($request->input('to')) : now();
 
-        $to = $request->input('to')
-            ? Carbon::parse($request->input('to'))->endOfDay()
-            : now()->endOfDay();
+        $summary = $this->fuelService->fleetEfficiencySummary($from, $to)->map(function ($row) use ($from,$to) {
+            $id=(string)$row['vehicle']->getKey();
+            $row['maintenance_cost']=(float)WorkOrder::where('vehicle_id',$id)->where('status',WorkOrder::STATUS_CLOSED)
+                ->whereBetween('cost_posted_at',[$from->copy()->startOfDay(),$to->copy()->endOfDay()])->sum('posted_cost');
+            $row['tire_cost']=(float)\App\Models\TireEvent::where('vehicle_id',$id)
+                ->whereBetween('created_at',[$from->copy()->startOfDay(),$to->copy()->endOfDay()])->sum('posted_cost');
+            $expenses=\App\Models\TollExpense::where('vehicle_id',$id)
+                ->whereBetween('logged_at',[$from->copy()->startOfDay(),$to->copy()->endOfDay()])->get();
+            $row['road_cost']=(float)$expenses->sum('amount');
+            $row['total_cost']=$row['total_fuel_cost']+$row['maintenance_cost']+$row['tire_cost']+$row['road_cost'];
+            $row['cost_per_km']=$row['total_km']>0 ? $row['total_cost']/$row['total_km'] : null;
+            return $row;
+        });
 
-        // Per-vehicle cost-per-km summary
-        $summary = $this->fuelService->fleetEfficiencySummary($from, $to);
-
-        // Sort by cost_per_km descending (most expensive vehicles first)
-        $summary = $summary->sortByDesc('cost_per_km')->values();
-
-        // Fleet aggregate
         $fleetAggregate = [
-            'total_km'        => $summary->sum('total_km'),
-            'total_fuel_cost' => $summary->sum('total_fuel_cost'),
-            'total_litres'    => $summary->sum('total_litres'),
-            'avg_km_per_l'    => $summary->whereNotNull('km_per_litre')->avg('km_per_litre'),
+            'total_km'          => $summary->sum('total_km'),
+            'total_fuel_cost'   => $summary->sum('total_fuel_cost'),
+            'total_litres'      => $summary->sum('total_litres'),
+            'fleet_cost_per_km' => $summary->sum('total_km') > 0 ? $summary->sum('total_cost') / $summary->sum('total_km') : null,
         ];
-
-        if ($fleetAggregate['total_km'] > 0) {
-            $fleetAggregate['fleet_cost_per_km'] =
-                $fleetAggregate['total_fuel_cost'] / $fleetAggregate['total_km'];
-        } else {
-            $fleetAggregate['fleet_cost_per_km'] = null;
-        }
 
         return view('analytics.cost_per_km', compact('summary', 'fleetAggregate', 'from', 'to'));
     }
 
-    // -----------------------------------------------------------------------
-    // Fuel Efficiency Report
-    // -----------------------------------------------------------------------
-
-    /**
-     * Render the fuel efficiency report.
-     * GET /analytics/fuel-efficiency
-     */
     public function fuelEfficiency(Request $request): View
     {
         $from = $request->input('from')
@@ -179,20 +170,20 @@ class AnalyticsController extends Controller
             : now()->endOfDay();
 
         // Aggregate fuel costs per department
-        $fuelByDept = FuelLog::where('filled_at', '>=', $from)
-            ->where('filled_at', '<=', $to)
+        $fuelByDept = FuelLog::where('logged_at', '>=', $from)
+            ->where('logged_at', '<=', $to)
             ->get()
             ->groupBy(fn (FuelLog $log) => optional(Vehicle::find($log->vehicle_id))->department ?? 'Unknown')
-            ->map(fn ($logs) => round($logs->sum('total_cost'), 2))
+            ->map(fn ($logs) => round($logs->sum('cost'), 2))
             ->sortDesc();
 
         // Aggregate maintenance costs per department
-        $maintenanceByDept = WorkOrder::where('status', WorkOrder::STATUS_COMPLETED)
-            ->where('completed_date', '>=', $from)
-            ->where('completed_date', '<=', $to)
+        $maintenanceByDept = WorkOrder::where('status', WorkOrder::STATUS_CLOSED)
+            ->where('cost_posted_at', '>=', $from)
+            ->where('cost_posted_at', '<=', $to)
             ->get()
             ->groupBy(fn (WorkOrder $wo) => optional(Vehicle::find($wo->vehicle_id))->department ?? 'Unknown')
-            ->map(fn ($orders) => round($orders->sum('cost'), 2))
+            ->map(fn ($orders) => round($orders->sum('posted_cost'), 2))
             ->sortDesc();
 
         return view('analytics.department_costs', compact(
@@ -203,4 +194,3 @@ class AnalyticsController extends Controller
         ));
     }
 }
-

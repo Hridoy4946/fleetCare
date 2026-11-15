@@ -56,4 +56,3 @@ class AuditLogController extends Controller
         return view('audit_logs.show', compact('auditLog'));
     }
 }
-

@@ -33,7 +33,7 @@ class Trip extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $collection = 'trips';
+    protected $table = 'trips';
     protected $connection = 'mongodb';
 
     public const STATUS_SCHEDULED   = 'Scheduled';
@@ -50,6 +50,7 @@ class Trip extends Model
 
     protected $fillable = [
         'vehicle_id',
+        'client_booking_id',
         'driver_id',
         'status',
         'route_details',
@@ -81,6 +82,11 @@ class Trip extends Model
     // -----------------------------------------------------------------------
     // Relationships
     // -----------------------------------------------------------------------
+
+    public function clientBooking(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(ClientBooking::class, 'client_booking_id');
+    }
 
     public function vehicle(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
@@ -142,4 +148,3 @@ class Trip extends Model
         return null;
     }
 }
-

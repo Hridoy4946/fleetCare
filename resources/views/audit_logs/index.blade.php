@@ -56,4 +56,3 @@
     <div>{{ $logs->links() }}</div>
 </div>
 @endsection
-

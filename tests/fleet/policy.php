@@ -1,5 +1,5 @@
 <?php
-require_once is_file('/policy.php') ? '/policy.php' : __DIR__.'/../../backend/app/Domain/MaintenancePolicy.php';
+require_once is_file('/policy.php') ? '/policy.php' : __DIR__.'/../../app/Domain/MaintenancePolicy.php';
 use App\Domain\MaintenancePolicy as P;
 $checks=0;
 function check($condition,$label) { global $checks; if(!$condition) throw new RuntimeException('FAIL: '.$label); $checks++; }

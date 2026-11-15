@@ -2,45 +2,32 @@
 
 namespace App\Models;
 
-use MongoDB\Laravel\Eloquent\Model;
-use Illuminate\Foundation\Auth\User as Authenticatable;
+use MongoDB\Laravel\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 /**
  * FleetCare — User Model
  *
- * System user (all roles share this model; role gates are enforced via Gates/Policies).
- *
- * @property string        $_id
- * @property string        $name
- * @property string        $email
- * @property string        $password          bcrypt hashed
- * @property string        $role              super_admin | fleet_manager | driver | maintenance_staff | finance
- * @property string        $department
- * @property bool          $is_active
- * @property \Carbon\Carbon $email_verified_at
- * @property string        $remember_token
- * @property \Carbon\Carbon $created_at
- * @property \Carbon\Carbon $updated_at
+ * System user (all roles share this model).
+ * Role authorization is enforced through Gates and Policies.
  */
-class User extends Model implements \Illuminate\Contracts\Auth\Authenticatable,
-                                     \Illuminate\Contracts\Auth\Access\Authorizable,
-                                     \Illuminate\Contracts\Auth\CanResetPassword
+class User extends Authenticatable
 {
     use HasFactory, Notifiable;
-    use \Illuminate\Auth\Authenticatable;
-    use \Illuminate\Auth\Access\Authorizable;
-    use \Illuminate\Auth\Passwords\CanResetPassword;
 
-    protected $collection = 'users';
     protected $connection = 'mongodb';
 
-    public const ROLE_SUPER_ADMIN        = 'super_admin';
-    public const ROLE_FLEET_MANAGER      = 'fleet_manager';
-    public const ROLE_DRIVER             = 'driver';
-    public const ROLE_MAINTENANCE_STAFF  = 'maintenance_staff';
-    public const ROLE_FINANCE            = 'finance';
+    protected $table = 'users';
+
+    // User roles
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+    public const ROLE_FLEET_MANAGER = 'fleet_manager';
+    public const ROLE_DRIVER = 'driver';
+    public const ROLE_MAINTENANCE_STAFF = 'maintenance_staff';
+    public const ROLE_FINANCE = 'finance';
+    public const ROLE_INTERNAL_CLIENT = 'internal_client';
+    public const ROLE_CLIENT = 'client';
 
     public const ROLES = [
         self::ROLE_SUPER_ADMIN,
@@ -48,6 +35,8 @@ class User extends Model implements \Illuminate\Contracts\Auth\Authenticatable,
         self::ROLE_DRIVER,
         self::ROLE_MAINTENANCE_STAFF,
         self::ROLE_FINANCE,
+        self::ROLE_INTERNAL_CLIENT,
+        self::ROLE_CLIENT,
     ];
 
     protected $fillable = [
@@ -66,20 +55,15 @@ class User extends Model implements \Illuminate\Contracts\Auth\Authenticatable,
 
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'is_active'         => 'boolean',
-        'password'          => 'hashed',
+        'is_active' => 'boolean',
+        'password' => 'hashed',
     ];
 
-    // -----------------------------------------------------------------------
-    // Relationships
-    // -----------------------------------------------------------------------
-
     /**
-     * Driver profile linked to this user (if the user has the driver role).
+     * Driver profile linked to this user.
      */
     public function driverProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(Driver::class, 'user_id');
     }
 }
-
