@@ -34,7 +34,7 @@ class WorkOrder extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $collection = 'work_orders';
+    protected $table = 'work_orders';
     protected $connection = 'mongodb';
 
     public const SCOPE_PREVENTIVE = 'Preventive';
@@ -47,6 +47,10 @@ class WorkOrder extends Model
         self::SCOPE_EMERGENCY,
     ];
 
+    public const STATUS_OPEN = 'Open';
+    public const STATUS_ASSIGNED = 'Assigned to Vendor';
+    public const STATUS_CLOSED = 'Closed';
+    public const STATUS_CANCELLED = 'Cancelled';
     public const STATUS_PENDING_APPROVAL = 'Pending Approval';
     public const STATUS_APPROVED         = 'Approved';
     public const STATUS_IN_PROGRESS      = 'In Progress';
@@ -54,6 +58,10 @@ class WorkOrder extends Model
     public const STATUS_REJECTED         = 'Rejected';
 
     public const STATUSES = [
+        self::STATUS_OPEN,
+        self::STATUS_ASSIGNED,
+        self::STATUS_CLOSED,
+        self::STATUS_CANCELLED,
         self::STATUS_PENDING_APPROVAL,
         self::STATUS_APPROVED,
         self::STATUS_IN_PROGRESS,
@@ -69,6 +77,14 @@ class WorkOrder extends Model
         'scope',
         'description',
         'parts_consumed',
+        'parts_planned',
+        'no_parts_required',
+        'estimated_cost',
+        'promised_completion_date',
+        'quality_rating',
+        'closed_at',
+        'started_at',
+        'status_history',
         'labor_cost',
         'cost',
         'status',
@@ -82,6 +98,15 @@ class WorkOrder extends Model
 
     protected $casts = [
         'parts_consumed'      => 'array',
+        'parts_planned'       => 'array',
+        'no_parts_required'   => 'boolean',
+        'estimated_cost'      => 'float',
+        'quality_rating'      => 'integer',
+        'status_history'      => 'array',
+        'promised_completion_date' => 'datetime',
+        'closed_at' => 'datetime',
+        'cost_posted_at' => 'datetime',
+        'started_at' => 'datetime',
         'attachments'         => 'array',
         'labor_cost'          => 'float',
         'cost'                => 'float',
@@ -94,6 +119,11 @@ class WorkOrder extends Model
     // -----------------------------------------------------------------------
     // Relationships
     // -----------------------------------------------------------------------
+
+    public function vendor(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Vendor::class, 'vendor_id');
+    }
 
     public function vehicle(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
@@ -112,6 +142,9 @@ class WorkOrder extends Model
     public function scopeOpen(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
     {
         return $query->whereIn('status', [
+            self::STATUS_OPEN,
+            self::STATUS_PENDING_APPROVAL,
+            self::STATUS_ASSIGNED,
             self::STATUS_APPROVED,
             self::STATUS_IN_PROGRESS,
         ]);
@@ -140,4 +173,3 @@ class WorkOrder extends Model
         $this->save();
     }
 }
-
