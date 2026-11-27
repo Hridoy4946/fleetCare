@@ -34,7 +34,7 @@ class WorkOrder extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $collection = 'work_orders';
+    protected $table = 'work_orders';
     protected $connection = 'mongodb';
 
     public const SCOPE_PREVENTIVE = 'Preventive';
@@ -105,6 +105,7 @@ class WorkOrder extends Model
         'status_history'      => 'array',
         'promised_completion_date' => 'datetime',
         'closed_at' => 'datetime',
+        'cost_posted_at' => 'datetime',
         'started_at' => 'datetime',
         'attachments'         => 'array',
         'labor_cost'          => 'float',
@@ -142,6 +143,7 @@ class WorkOrder extends Model
     {
         return $query->whereIn('status', [
             self::STATUS_OPEN,
+            self::STATUS_PENDING_APPROVAL,
             self::STATUS_ASSIGNED,
             self::STATUS_APPROVED,
             self::STATUS_IN_PROGRESS,
@@ -171,4 +173,3 @@ class WorkOrder extends Model
         $this->save();
     }
 }
-

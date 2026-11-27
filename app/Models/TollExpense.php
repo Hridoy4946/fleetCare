@@ -33,7 +33,7 @@ class TollExpense extends Model
 
     protected $connection = 'mongodb';
 
-    protected $collection = 'toll_expenses';
+    protected $table = 'toll_expenses';
 
     public const TYPE_TOLL    = 'toll';
     public const TYPE_PARKING = 'parking';

@@ -53,4 +53,3 @@
     <div>{{ $drivers->links() }}</div>
 </div>
 @endsection
-

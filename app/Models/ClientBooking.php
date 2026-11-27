@@ -8,7 +8,7 @@ use MongoDB\Laravel\Eloquent\Model;
 class ClientBooking extends Model
 {
     protected $connection = 'mongodb';
-    protected $collection = 'client_bookings';
+    protected $table = 'client_bookings';
 
     public const STATUS_PENDING = 'Pending';
     public const STATUS_APPROVED = 'Approved';

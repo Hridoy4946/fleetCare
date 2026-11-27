@@ -43,7 +43,7 @@ class FuelLog extends Model
 
     protected $connection = 'mongodb';
 
-    protected $collection = 'fuel_logs';
+    protected $table = 'fuel_logs';
 
     /**
      * Field names used by the original base template (still written by the

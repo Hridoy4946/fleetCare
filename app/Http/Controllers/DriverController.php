@@ -154,4 +154,3 @@ class DriverController extends Controller
         return redirect()->route('drivers.index')->with('success', 'Driver retired and removed from active roster.');
     }
 }
-

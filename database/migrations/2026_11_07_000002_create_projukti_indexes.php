@@ -1,56 +1,29 @@
 <?php
-
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\Schema;
-use MongoDB\Laravel\Schema\Blueprint;
-
-return new class extends Migration
-{
-    protected $connection = 'mongodb';
-
-    public function up(): void
-    {
-        Schema::connection('mongodb')->table('vendors', function (Blueprint $collection): void {
-            $collection->index('category');
-            $collection->index('active');
-            $collection->index('score');
-        });
-        Schema::connection('mongodb')->table('spare_parts', function (Blueprint $collection): void {
-            $collection->unique('sku');
-            $collection->index('category');
-            $collection->index('active');
-        });
-        Schema::connection('mongodb')->table('reorder_alerts', function (Blueprint $collection): void {
-            $collection->unique('spare_part_id');
-            $collection->index('status');
-        });
-        Schema::connection('mongodb')->table('stock_movements', function (Blueprint $collection): void {
-            $collection->index('spare_part_id');
-            $collection->index('reference_id');
-            $collection->index('created_at');
-        });
-        Schema::connection('mongodb')->table('work_orders', function (Blueprint $collection): void {
-            $collection->index('vendor_id');
-            $collection->index('completed_date');
-        });
-        Schema::connection('mongodb')->table('maintenance_alerts', function (Blueprint $collection): void {
-            $collection->unique(['vehicle_id', 'rule_key']);
-            $collection->index('status');
-            $collection->index('severity');
-        });
-        Schema::connection('mongodb')->table('tires', function (Blueprint $collection): void {
-            $collection->unique('serial_number');
-            $collection->index('vehicle_id');
-            $collection->index('status');
-            $collection->index('replacement_required');
-        });
+use App\Support\{MongoConnection,MongoIndexes};
+return new class extends Migration {
+    public function up(): void {
+        $db=MongoConnection::client()->selectDatabase(config('database.connections.mongodb.database'));
+        MongoIndexes::ensure($db->selectCollection('vendors'),['category'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('vendors'),['active'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('vendors'),['score'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('spare_parts'),['sku'=>1],['unique'=>true]);
+        MongoIndexes::ensure($db->selectCollection('spare_parts'),['category'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('spare_parts'),['active'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('reorder_alerts'),['spare_part_id'=>1],['unique'=>true]);
+        MongoIndexes::ensure($db->selectCollection('reorder_alerts'),['status'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('stock_movements'),['spare_part_id'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('stock_movements'),['reference_id'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('stock_movements'),['created_at'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('work_orders'),['vendor_id'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('work_orders'),['completed_date'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('maintenance_alerts'),['vehicle_id'=>1, 'rule_key'=>1],['unique'=>true]);
+        MongoIndexes::ensure($db->selectCollection('maintenance_alerts'),['status'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('maintenance_alerts'),['severity'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('tires'),['serial_number'=>1],['unique'=>true]);
+        MongoIndexes::ensure($db->selectCollection('tires'),['vehicle_id'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('tires'),['status'=>1],[]);
+        MongoIndexes::ensure($db->selectCollection('tires'),['replacement_required'=>1],[]);
     }
-
-    public function down(): void
-    {
-        foreach (['vendors', 'spare_parts', 'stock_movements', 'reorder_alerts', 'maintenance_alerts', 'tires'] as $name) {
-            Schema::connection('mongodb')->table($name, fn (Blueprint $collection) => $collection->dropAllIndexes());
-        }
-        // Preserve other teams' work_orders indexes; no destructive rollback on shared collection.
-    }
+    public function down(): void { /* Retain operational records and indexes. */ }
 };

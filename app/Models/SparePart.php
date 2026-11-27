@@ -7,19 +7,68 @@ use MongoDB\Laravel\Eloquent\Model;
 class SparePart extends Model
 {
     protected $connection = 'mongodb';
-    protected $collection = 'spare_parts';
-    public const CATEGORIES = ['Tire', 'Battery', 'Lubricant', 'Filter', 'Engine', 'Electrical', 'Other'];
+    protected $table = 'spare_parts';
 
-    protected $fillable = ['sku', 'name', 'category', 'unit', 'unit_cost', 'stock_quantity', 'reorder_level', 'active', 'notes'];
-    protected $casts = ['unit_cost' => 'float', 'stock_quantity' => 'integer', 'reorder_level' => 'integer', 'active' => 'boolean'];
+    public const CATEGORIES = [
+        'tire' => 'Tire',
+        'battery' => 'Battery',
+        'lubricant' => 'Lubricant',
+        'filter' => 'Filter',
+        'brake' => 'Brake Component',
+        'electrical' => 'Electrical Component',
+        'other' => 'Other',
+    ];
 
-    public function movements(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(StockMovement::class, 'spare_part_id');
-    }
+    public const UNITS = [
+        'piece' => 'Piece',
+        'litre' => 'Litre',
+        'set' => 'Set',
+        'bottle' => 'Bottle',
+    ];
+
+    protected $fillable = [
+        'sku',
+        'name',
+        'category',
+        'unit',
+        'reorder_level',
+        'unit_cost',
+        'location',
+        'notes',
+        'is_active',
+    ];
+
+    protected $attributes = [
+        'quantity_in_stock' => 0,
+        'reorder_level' => 5,
+        'unit_cost' => 0,
+        'is_active' => true,
+    ];
+
+    protected $casts = [
+        'quantity_in_stock' => 'float',
+        'reorder_level' => 'float',
+        'unit_cost' => 'decimal:2',
+        'is_active' => 'boolean',
+    ];
 
     public function isLowStock(): bool
     {
-        return (int) $this->stock_quantity <= (int) $this->reorder_level;
+        return $this->is_active
+            && $this->quantity_in_stock <= $this->reorder_level;
+    }
+
+    public function scopeFilterSearch($query, ?string $term)
+    {
+        $term = trim($term ?? '');
+
+        if ($term === '') {
+            return $query;
+        }
+
+        return $query->where(function ($query) use ($term) {
+            $query->where('name', 'like', "%{$term}%")
+                ->orWhere('sku', 'like', "%{$term}%");
+        });
     }
 }
