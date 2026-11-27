@@ -31,7 +31,7 @@ class SparePartController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $parts = SparePart::search($request->input('search'))
+        $parts = SparePart::filterSearch($request->input('search'))
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
@@ -101,7 +101,7 @@ class SparePartController extends Controller
     {
         $d=$request->validate(['part'=>'nullable|string|max:100','type'=>'nullable|in:receipt,issue','from'=>'nullable|date_format:Y-m-d','to'=>'nullable|date_format:Y-m-d|after_or_equal:from']);
         $q=StockMovement::query();
-        if($request->filled('part')) $q->whereIn('spare_part_id',SparePart::search($d['part'])->get()->map(fn($p)=>(string)$p->getKey())->all());
+        if($request->filled('part')) $q->whereIn('spare_part_id',SparePart::filterSearch($d['part'])->get()->map(fn($p)=>(string)$p->getKey())->all());
         if($request->filled('type')) $q->where('type',$d['type']);
         if($request->filled('from')) $q->where('created_at','>=',\Carbon\Carbon::parse($d['from'])->startOfDay());
         if($request->filled('to')) $q->where('created_at','<=',\Carbon\Carbon::parse($d['to'])->endOfDay());
