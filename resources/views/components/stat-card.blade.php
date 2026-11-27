@@ -28,4 +28,3 @@ $ringClass = $colorMap[$color] ?? $colorMap['blue'];
         @endif
     </div>
 </div>
-

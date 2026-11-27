@@ -35,7 +35,7 @@ class Vehicle extends Model
     use HasFactory, SoftDeletes;
 
     /** MongoDB collection name */
-    protected $collection = 'vehicles';
+    protected $table = 'vehicles';
 
     /** MongoDB connection */
     protected $connection = 'mongodb';
@@ -64,6 +64,7 @@ class Vehicle extends Model
      * @var array<string>
      */
     protected $fillable = [
+        'last_service_at', 'next_service_at', 'total_maintenance_cost', 'total_tire_cost',
         'plate_number',
         'engine_number',
         'chassis_number',
@@ -95,6 +96,8 @@ class Vehicle extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'last_service_at'=>'datetime', 'next_service_at'=>'datetime',
+        'total_maintenance_cost'=>'float', 'total_tire_cost'=>'float',
         'year'                => 'integer',
         'odometer_km'         => 'float',
         'fuel_capacity_l'     => 'float',
@@ -180,4 +183,3 @@ class Vehicle extends Model
             && ! $this->isInsuranceExpired();
     }
 }
-

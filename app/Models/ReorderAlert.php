@@ -7,7 +7,7 @@ use MongoDB\Laravel\Eloquent\Model;
 class ReorderAlert extends Model
 {
     protected $connection = 'mongodb';
-    protected $collection = 'reorder_alerts';
+    protected $table = 'reorder_alerts';
 
     protected $fillable = ['spare_part_id', 'sku', 'name', 'status', 'current_stock', 'reorder_level', 'raised_at', 'resolved_at'];
     protected $casts = ['current_stock' => 'integer', 'reorder_level' => 'integer', 'raised_at' => 'datetime', 'resolved_at' => 'datetime'];

@@ -116,8 +116,8 @@
                 <div><label class="block text-sm font-medium text-slate-700 mb-1">Last Service Odometer (km)</label><input type="number" name="last_service_km" min="0" step="0.1" value="{{ old('last_service_km', $vehicle->last_service_km??'') }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
                 <div><label class="block text-sm font-medium text-slate-700 mb-1">Service Interval (km)</label><input type="number" name="service_interval_km" min="1" step="1" value="{{ old('service_interval_km', $vehicle->service_interval_km??10000) }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
                 <div><label class="block text-sm font-medium text-slate-700 mb-1">Service Interval (days)</label><input type="number" name="service_interval_days" min="1" value="{{ old('service_interval_days', $vehicle->service_interval_days??180) }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
-                <div><label class="block text-sm font-medium text-slate-700 mb-1">Last Service Date</label><input type="date" name="last_service_date" value="{{ old('last_service_date', isset($vehicle)?$vehicle->last_service_date?->format('Y-m-d'):'') }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
-                <div><label class="block text-sm font-medium text-slate-700 mb-1">Next Service Date</label><input type="date" name="next_service_date" value="{{ old('next_service_date', isset($vehicle)?$vehicle->next_service_date?->format('Y-m-d'):'') }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label class="block text-sm font-medium text-slate-700 mb-1">Last Service Date</label><input type="date" name="last_service_at" value="{{ old('last_service_at', isset($vehicle)?$vehicle->last_service_at?->format('Y-m-d'):'') }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label class="block text-sm font-medium text-slate-700 mb-1">Next Service Date</label><input type="date" name="next_service_at" value="{{ old('next_service_at', isset($vehicle)?$vehicle->next_service_at?->format('Y-m-d'):'') }}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" /></div>
 
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1">Insurance Expiry</label>
@@ -154,4 +154,3 @@
     </form>
 </div>
 @endsection
-

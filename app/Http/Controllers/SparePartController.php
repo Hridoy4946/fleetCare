@@ -2,99 +2,152 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AuditLog;
 use App\Models\SparePart;
-use App\Models\ReorderAlert;
-use App\Services\ReorderAlertService;
 use App\Models\StockMovement;
 use App\Services\InventoryService;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use MongoDB\BSON\Regex;
-use Illuminate\View\View;
 
 class SparePartController extends Controller
 {
-    use RequiresMaintenanceRole;
-
-    public function __construct(private InventoryService $inventory) {}
-
-    public function index(Request $request): View
+    private function authorizeManager(Request $request): void
     {
-        $this->authorizeMaintenanceRead();
-        $query = SparePart::query();
-        if ($request->boolean('low_stock')) $query->whereRaw(['$expr' => ['$lte' => ['$stock_quantity', '$reorder_level']]]);
-        if ($request->filled('q')) {
-            $term = preg_quote((string) $request->input('q'), '/');
-            $query->where(function ($q) use ($term) {
-                $q->where('name', 'REGEX', new Regex($term, 'i'))->orWhere('sku', 'REGEX', new Regex($term, 'i'));
-            });
-        }
-        return view('parts.index', ['parts' => $query->orderBy('name')->paginate(15)->withQueryString(),
-            'lowStockCount' => SparePart::get()->filter(fn ($p) => $p->isLowStock())->count(),
-            'reorderAlerts' => ReorderAlert::where('status', 'Open')->orderByDesc('raised_at')->limit(10)->get()]);
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                ...($request->isMethodSafe() ? ['super_admin','finance'] : []),
+            ], true),
+            403
+        );
     }
 
-    public function create(): View
+    public function index(Request $request)
     {
-        $this->authorizeMaintenanceWrite();
-        return view('parts.form', ['part' => new SparePart, 'categories' => SparePart::CATEGORIES]);
-    }
+        $this->authorizeManager($request);
 
-    public function store(Request $request): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        $data = $this->validated($request);
-        $data['stock_quantity'] = 0;
-        $data['active'] = true;
-        $part = SparePart::create($data);
-        app(ReorderAlertService::class)->reconcile($part);
-        AuditLog::record('spare_part.created', 'SparePart', (string) $part->getKey(), null, $part->toArray());
-        return redirect()->route('parts.show', $part)->with('success', 'Part created with zero stock. Receive stock to begin.');
-    }
-
-    public function show(SparePart $part): View
-    {
-        $this->authorizeMaintenanceRead();
-        $movements = StockMovement::where('spare_part_id', (string) $part->getKey())->orderByDesc('created_at')->paginate(20);
-        return view('parts.show', compact('part', 'movements'));
-    }
-
-    public function edit(SparePart $part): View
-    {
-        $this->authorizeMaintenanceWrite();
-        return view('parts.form', ['part' => $part, 'categories' => SparePart::CATEGORIES]);
-    }
-
-    public function update(Request $request, SparePart $part): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        $before = $part->toArray();
-        $part->update($this->validated($request, $part) + ['active' => $request->boolean('active')]);
-        app(ReorderAlertService::class)->reconcile($part->fresh());
-        AuditLog::record('spare_part.updated', 'SparePart', (string) $part->getKey(), $before, $part->fresh()->toArray());
-        return redirect()->route('parts.show', $part)->with('success', 'Part details updated.');
-    }
-
-    public function receive(Request $request, SparePart $part): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        $data = $request->validate(['quantity' => ['required', 'integer', 'min:1', 'max:1000000'], 'notes' => ['nullable', 'string', 'max:500']]);
-        $this->inventory->receive($part, (int) $data['quantity'], (string) ($data['notes'] ?? ''));
-        return back()->with('success', 'Stock received and ledger updated.');
-    }
-
-    private function validated(Request $request, ?SparePart $part = null): array
-    {
-        return $request->validate([
-            'sku' => ['required', 'string', 'max:40', Rule::unique('mongodb.spare_parts', 'sku')->ignore($part?->getKey(), '_id')],
-            'name' => ['required', 'string', 'max:150'],
-            'category' => ['required', Rule::in(SparePart::CATEGORIES)],
-            'unit' => ['required', 'string', 'max:30'],
-            'unit_cost' => ['required', 'numeric', 'min:0'],
-            'reorder_level' => ['required', 'integer', 'min:0'],
-            'notes' => ['nullable', 'string', 'max:500'],
+        $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
         ]);
+
+        $parts = SparePart::filterSearch($request->input('search'))
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString();
+
+        $movements = StockMovement::orderByDesc('created_at')
+            ->limit(20)
+            ->get();
+
+        $movementParts = SparePart::whereIn(
+            '_id',
+            $movements->pluck('spare_part_id')->unique()->values()->all()
+        )->get()->keyBy(fn ($part) => (string) $part->getKey());
+
+        return view('inventory.index', compact(
+            'parts', 'movements', 'movementParts'
+        ));
+    }
+
+    public function store(Request $request)
+    {
+        $this->authorizeManager($request);
+
+        $request->validate([
+            'sku' => ['required', 'string', 'max:50'],
+        ]);
+
+        $request->merge([
+            'sku' => strtoupper(trim($request->input('sku'))),
+        ]);
+
+        $data = $request->validate([
+            'sku' => [
+                'required',
+                'string',
+                'max:50',
+                'regex:/^[A-Z0-9][A-Z0-9_-]*$/',
+                Rule::unique(SparePart::class, 'sku'),
+            ],
+            'name' => ['required', 'string', 'max:150'],
+            'category' => [
+                'required', Rule::in(array_keys(SparePart::CATEGORIES)),
+            ],
+            'unit' => [
+                'required', Rule::in(array_keys(SparePart::UNITS)),
+            ],
+            'reorder_level' => [
+                'required', 'numeric', 'min:0', 'max:1000000',
+            ],
+            'unit_cost' => [
+                'required', 'numeric', 'min:0', 'max:100000000',
+            ],
+            'location' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        if ($data['unit'] !== 'litre' && (float)$data['reorder_level'] != round((float)$data['reorder_level'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['reorder_level'=>'Use a whole number for this unit.']);
+        }
+        $data['reorder_level']=round((float)$data['reorder_level'],3);
+        $data['is_active'] = true;
+        SparePart::create($data);
+
+        return redirect()->route('inventory.index')
+            ->with('success', 'Part created with zero stock. Use Receive stock to add quantities.');
+    }
+
+    public function ledger(Request $request)
+    {
+        $d=$request->validate(['part'=>'nullable|string|max:100','type'=>'nullable|in:receipt,issue','from'=>'nullable|date_format:Y-m-d','to'=>'nullable|date_format:Y-m-d|after_or_equal:from']);
+        $q=StockMovement::query();
+        if($request->filled('part')) $q->whereIn('spare_part_id',SparePart::filterSearch($d['part'])->get()->map(fn($p)=>(string)$p->getKey())->all());
+        if($request->filled('type')) $q->where('type',$d['type']);
+        if($request->filled('from')) $q->where('created_at','>=',\Carbon\Carbon::parse($d['from'])->startOfDay());
+        if($request->filled('to')) $q->where('created_at','<=',\Carbon\Carbon::parse($d['to'])->endOfDay());
+        $movements=$q->orderByDesc('created_at')->paginate(30)->withQueryString();
+        $parts=SparePart::whereIn('_id',$movements->pluck('spare_part_id')->unique()->all())->get()->keyBy(fn($p)=>(string)$p->getKey());
+        return view('inventory.ledger',compact('movements','parts'));
+    }
+    public function reorder()
+    {
+        // Evaluate as numbers; legacy reorder levels may be stored as strings.
+        $parts=SparePart::where('is_active',true)->orderBy('name')->get()->filter(fn($p)=>$p->isLowStock());
+        return view('inventory.reorder',compact('parts'));
+    }
+    public function update(Request $request, string $part)
+    {
+        $p=SparePart::findOrFail($part);
+        $data=$request->validate(['reorder_level'=>'required|numeric|min:0|max:1000000','unit_cost'=>'required|numeric|min:0|max:100000000','location'=>'nullable|string|max:100']);
+        if($p->unit!=='litre' && (float)$data['reorder_level']!=round((float)$data['reorder_level'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['reorder_level'=>'Use a whole number for this unit.']);
+        }
+        $p->update($data);
+        return back()->with('success','Catalog settings updated. Historical movement costs are unchanged.');
+    }
+
+    public function receive(
+        Request $request,
+        string $part,
+        InventoryService $inventory
+    ) {
+        $this->authorizeManager($request);
+
+        $record = SparePart::findOrFail($part);
+
+        $reference = $inventory->receive(
+            $record,
+            $request->only(
+                'request_id',
+                'quantity',
+                'unit_cost',
+                'reference',
+                'notes'
+            ),
+            $request->user()
+        );
+
+        return redirect()->route('inventory.index')
+            ->with('success', 'Stock received. Movement: ' . $reference);
     }
 }

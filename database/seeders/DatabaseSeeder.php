@@ -449,4 +449,3 @@ class FuelLogSeeder extends Seeder
         $this->command->line('   Fuel logs seeded: ' . count($logs));
     }
 }
-

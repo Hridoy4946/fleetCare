@@ -37,4 +37,3 @@
     <div>{{ $trips->links() }}</div>
 </div>
 @endsection
-

@@ -32,7 +32,7 @@ class Driver extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $collection = 'drivers';
+    protected $table = 'drivers';
     protected $connection = 'mongodb';
 
     public const STATUS_ACTIVE    = 'Active';
@@ -125,4 +125,3 @@ class Driver extends Model
             && ! $this->isMedicalClearanceExpired();
     }
 }
-
