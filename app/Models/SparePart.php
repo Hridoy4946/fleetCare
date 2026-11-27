@@ -58,7 +58,7 @@ class SparePart extends Model
             && $this->quantity_in_stock <= $this->reorder_level;
     }
 
-    public function scopeSearch($query, ?string $term)
+    public function scopeFilterSearch($query, ?string $term)
     {
         $term = trim($term ?? '');
 

@@ -112,7 +112,7 @@ class Vendor extends Model
     /**
      * Search vendors by business name, contact person, email, phone, or vendor ref.
      */
-    public function scopeSearch($query, ?string $term)
+    public function scopeFilterSearch($query, ?string $term)
     {
         if (empty($term)) {
             return $query;

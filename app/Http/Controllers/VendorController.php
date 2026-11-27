@@ -36,7 +36,7 @@ class VendorController extends Controller
             'active' => ['nullable', 'in:0,1'],
         ]);
 
-        $query = Vendor::search($request->input('search'));
+        $query = Vendor::filterSearch($request->input('search'));
         if($request->filled('type')) $query->where('vendor_type',$request->input('type'));
         if($request->filled('active')) $query->where('is_active',$request->input('active')==='1');
         $vendors = $query->orderBy('business_name')
