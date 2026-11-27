@@ -2,90 +2,119 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AuditLog;
 use App\Models\Vendor;
-use App\Models\WorkOrder;
-use Illuminate\Http\RedirectResponse;
+use App\Services\VendorPerformanceService;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use MongoDB\BSON\Regex;
 
 class VendorController extends Controller
 {
-    use RequiresMaintenanceRole;
-
-    public function index(Request $request): View
+    private function authorizeManager(Request $request): void
     {
-        $this->authorizeMaintenanceRead();
-        $q = Vendor::query();
-        if ($request->filled('q')) {
-            $term = preg_quote((string) $request->input('q'), '/');
-            $q->where('name', 'REGEX', new Regex($term, 'i'));
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                ...($request->isMethodSafe() ? ['super_admin','finance'] : []),
+            ], true),
+            403
+        );
+    }
+
+    public function index(
+        Request $request,
+        VendorPerformanceService $performance
+    ) {
+        $this->authorizeManager($request);
+
+        $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'edit' => ['nullable', 'string'],
+            'type' => ['nullable', Rule::in(array_keys(Vendor::TYPES))],
+            'active' => ['nullable', 'in:0,1'],
+        ]);
+
+        $query = Vendor::filterSearch($request->input('search'));
+        if($request->filled('type')) $query->where('vendor_type',$request->input('type'));
+        if($request->filled('active')) $query->where('is_active',$request->input('active')==='1');
+        $vendors = $query->orderBy('business_name')
+            ->paginate(10)
+            ->withQueryString();
+
+        $scores = [];
+        foreach ($vendors as $vendor) {
+            $scores[(string) $vendor->getKey()] =
+                $performance->calculate($vendor);
         }
-        if ($request->filled('category')) $q->where('category', $request->input('category'));
-        return view('vendors.index', ['vendors' => $q->orderBy('name')->paginate(15)->withQueryString(), 'categories' => Vendor::CATEGORIES]);
+
+        $editing = $request->filled('edit')
+            ? Vendor::findOrFail($request->input('edit'))
+            : new Vendor(['is_active' => true]);
+
+        return view('vendors.index', compact(
+            'vendors', 'scores', 'editing'
+        ));
     }
 
-    public function create(): View
+    public function store(Request $request)
     {
-        $this->authorizeMaintenanceWrite();
-        return view('vendors.form', ['vendor' => new Vendor, 'categories' => Vendor::CATEGORIES]);
+        $this->authorizeManager($request);
+
+        $data = $this->validatedData($request);
+        $data['vendor_ref'] = 'VND-' . Str::uuid();
+
+        Vendor::create($data);
+
+        return redirect()->route('vendors.index')
+            ->with('success', 'Vendor added successfully.');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function update(Request $request, string $vendor)
     {
-        $this->authorizeMaintenanceWrite();
-        $data = $this->validated($request);
-        $vendor = Vendor::create($data + ['active' => true, 'jobs_completed' => 0]);
-        AuditLog::record('vendor.created', 'Vendor', (string) $vendor->getKey(), null, $vendor->toArray());
-        return redirect()->route('vendors.show', $vendor)->with('success', 'Vendor added.');
+        $this->authorizeManager($request);
+
+        $record = Vendor::findOrFail($vendor);
+        $record->update($this->validatedData($request));
+
+        return redirect()->route('vendors.index')
+            ->with('success', 'Vendor updated successfully.');
     }
 
-    public function show(Vendor $vendor): View
+    public function show(Request $request, Vendor $vendor, VendorPerformanceService $performance)
     {
-        $this->authorizeMaintenanceRead();
-        $orders = WorkOrder::where('vendor_id', (string) $vendor->getKey())->orderByDesc('created_at')->paginate(10);
-        return view('vendors.show', compact('vendor', 'orders'));
+        $this->authorizeManager($request);
+        $score=$performance->calculate($vendor);
+        $orders=\App\Models\WorkOrder::where('vendor_id',(string)$vendor->getKey())->orderByDesc('created_at')->paginate(15);
+        return view('vendors.show',compact('vendor','score','orders'));
     }
 
-    public function edit(Vendor $vendor): View
+    private function validatedData(Request $request): array
     {
-        $this->authorizeMaintenanceWrite();
-        return view('vendors.form', ['vendor' => $vendor, 'categories' => Vendor::CATEGORIES]);
-    }
-
-    public function update(Request $request, Vendor $vendor): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        $data = $this->validated($request) + ['active' => $request->boolean('active')];
-        $before = $vendor->toArray();
-        $vendor->update($data);
-        AuditLog::record('vendor.updated', 'Vendor', (string) $vendor->getKey(), $before, $vendor->fresh()->toArray());
-        return redirect()->route('vendors.show', $vendor)->with('success', 'Vendor updated.');
-    }
-
-    public function destroy(Vendor $vendor): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        if ($vendor->workOrders()->exists()) {
-            return back()->with('error', 'This vendor has work-order history. Deactivate instead of deleting.');
-        }
-        AuditLog::record('vendor.deleted', 'Vendor', (string) $vendor->getKey(), $vendor->toArray(), null);
-        $vendor->delete();
-        return redirect()->route('vendors.index')->with('success', 'Vendor deleted.');
-    }
-
-    private function validated(Request $request): array
-    {
-        return $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'category' => ['required', Rule::in(Vendor::CATEGORIES)],
-            'contact_person' => ['nullable', 'string', 'max:100'],
+        $data = $request->validate([
+            'business_name' => ['required', 'string', 'max:150'],
+            'vendor_type' => [
+                'required',
+                Rule::in(array_keys(Vendor::TYPES)),
+            ],
+            'contact_person' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:150'],
-            'address' => ['nullable', 'string', 'max:500'],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'address' => ['required', 'string', 'max:500'],
+            'service_specialties' => ['nullable', 'array'],
+            'service_specialties.*' => [
+                'string',
+                Rule::in(Vendor::SPECIALTIES),
+            ],
+            'is_active' => ['required', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        $data['is_active'] = $request->boolean('is_active');
+        $data['service_specialties'] =
+            $data['service_specialties'] ?? [];
+
+        return $data;
     }
 }

@@ -1,32 +1,30 @@
 <?php
-
 namespace App\Http\Controllers;
-
-use App\Models\MaintenanceAlert;
+use App\Models\Vehicle;
+use App\Models\AuditLog;
 use App\Services\MaintenanceThresholdService;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
-
 class MaintenanceAlertController extends Controller
 {
-    use RequiresMaintenanceRole;
-
-    public function __construct(private MaintenanceThresholdService $threshold) {}
-
-    public function index(Request $request): View
+    public function index(MaintenanceThresholdService $engine)
     {
-        $this->authorizeMaintenanceRead();
-        $query = MaintenanceAlert::with('vehicle');
-        if ($request->filled('status')) $query->where('status', $request->input('status'));
-        if ($request->filled('severity')) $query->where('severity', $request->input('severity'));
-        return view('alerts.index', ['alerts' => $query->orderByDesc('triggered_at')->paginate(20)->withQueryString()]);
+        $rows = Vehicle::where('lifecycle_state', '!=', Vehicle::LIFECYCLE_RETIRED)->orderBy('plate_number')->get()
+            ->map(fn ($v) => ['vehicle'=>$v, 'alert'=>$engine->evaluate($v)]);
+        return view('maintenance.alerts', compact('rows'));
     }
-
-    public function scan(): RedirectResponse
+    public function schedule(Request $request, Vehicle $vehicle)
     {
-        $this->authorizeMaintenanceWrite();
-        $scan = $this->threshold->scanFleet();
-        return back()->with('success', "Scanned {$scan['vehicles_scanned']} vehicles; {$scan['alerts_active']} current threshold warnings.");
+        abort_if($vehicle->lifecycle_state === Vehicle::LIFECYCLE_RETIRED, 422, 'Retired vehicle');
+        $d = $request->validate([
+            'last_service_km'=>'required|numeric|min:0|max:'.$vehicle->odometer_km,
+            'next_service_km'=>'required|numeric|gt:last_service_km|max:10000000',
+            'last_service_at'=>'required|date_format:Y-m-d|before_or_equal:today',
+            'next_service_at'=>'required|date_format:Y-m-d|after:last_service_at',
+        ]);
+        $before = $vehicle->only(array_keys($d));
+        foreach ($d as $key=>$value) $vehicle->$key = str_ends_with($key, '_at') ? \Carbon\Carbon::parse($value)->startOfDay() : (float)$value;
+        $vehicle->save();
+        AuditLog::record('vehicle.schedule_updated', 'Vehicle', (string)$vehicle->getKey(), $before, $vehicle->only(array_keys($d)));
+        return back()->with('success', 'Service schedule saved. Alerts are evaluated immediately.');
     }
 }

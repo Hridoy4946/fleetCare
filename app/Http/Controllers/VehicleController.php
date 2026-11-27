@@ -107,8 +107,8 @@ class VehicleController extends Controller
             'last_service_km'     => 'nullable|numeric|min:0',
             'service_interval_km' => 'nullable|numeric|min:1',
             'service_interval_days' => 'nullable|integer|min:1|max:3650',
-            'last_service_date' => 'nullable|date',
-            'next_service_date' => 'nullable|date',
+            'last_service_at' => 'nullable|date',
+            'next_service_at' => 'nullable|date',
             'notes'               => 'nullable|string|max:1000',
         ]);
 
@@ -198,8 +198,8 @@ class VehicleController extends Controller
             'last_service_km'     => 'nullable|numeric|min:0',
             'service_interval_km' => 'nullable|numeric|min:1',
             'service_interval_days' => 'nullable|integer|min:1|max:3650',
-            'last_service_date' => 'nullable|date',
-            'next_service_date' => 'nullable|date',
+            'last_service_at' => 'nullable|date',
+            'next_service_at' => 'nullable|date',
             'notes'               => 'nullable|string|max:1000',
         ]);
 
@@ -247,4 +247,3 @@ class VehicleController extends Controller
             ->with('success', "Vehicle [{$vehicle->plate_number}] has been retired.");
     }
 }
-

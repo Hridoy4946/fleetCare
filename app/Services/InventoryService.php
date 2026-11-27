@@ -2,84 +2,170 @@
 
 namespace App\Services;
 
-use App\Models\AuditLog;
 use App\Models\SparePart;
-use App\Models\StockMovement;
-use App\Models\WorkOrder;
-use Illuminate\Support\Facades\DB;
+use App\Models\User;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use MongoDB\BSON\ObjectId;
+use MongoDB\BSON\UTCDateTime;
+use MongoDB\Client;
+use MongoDB\Driver\Session;
 
 class InventoryService
 {
-    /** Two-document receipt: stock quantity + immutable movement, within one Mongo transaction. */
-    public function receive(SparePart $part, int $quantity, string $notes = ''): void
-    {
-        if ($quantity < 1) {
-            throw ValidationException::withMessages(['quantity' => 'The received quantity must be at least one.']);
-        }
-        DB::connection('mongodb')->transaction(function () use ($part, $quantity, $notes): void {
-            $before = (int) $part->fresh()->stock_quantity;
-            SparePart::where('_id', (string) $part->getKey())->increment('stock_quantity', $quantity);
-            StockMovement::create([
-                'spare_part_id' => (string) $part->getKey(), 'movement_type' => 'receipt',
-                'quantity_delta' => $quantity, 'quantity_before' => $before, 'quantity_after' => $before + $quantity,
-                'unit_cost' => (float) $part->unit_cost, 'reference_type' => 'stock_receipt',
-                'actor_id' => (string) auth()->id(), 'notes' => $notes,
-            ]);
-            app(ReorderAlertService::class)->reconcile($part->fresh());
-            AuditLog::record('inventory.received', 'SparePart', (string) $part->getKey(), ['stock_quantity' => $before], ['stock_quantity' => $before + $quantity]);
-        });
-    }
+    public function receive(
+        SparePart $part,
+        array $input,
+        User $actor
+    ): string {
+        abort_unless(
+            $actor->is_active
+            && in_array($actor->role, [
+                'fleet_manager',
+                'manager',
+                'admin',
 
-    /** Call ONLY inside the enclosing work-order completion transaction. */
-    public function consumeForWorkOrder(WorkOrder $workOrder): array
-    {
-        if ($workOrder->parts_consumed && count($workOrder->parts_consumed) > 0) {
-            // Preserve legacy records created before an inventory ledger existed.
-            // Their parts were already recorded; never deduct them a second time.
-            if (! ($workOrder->parts_planned ?? [])) {
-                return array_map(function ($line) {
-                    $line['line_total'] = (float) ($line['qty'] ?? 0) * (float) ($line['unit_cost'] ?? 0);
-                    return $line;
-                }, $workOrder->parts_consumed);
-            }
-            throw ValidationException::withMessages(['parts' => 'This work order already has consumed parts.']);
-        }
-        $planned = $workOrder->parts_planned ?? [];
-        if (count($planned) === 0 && ! $workOrder->no_parts_required) {
-            throw ValidationException::withMessages(['parts' => 'Record planned parts or explicitly select No parts required before completion.']);
-        }
+            ], true),
+            403
+        );
 
-        $consumed = [];
-        $ids = [];
-        foreach ($planned as $line) {
-            $id = (string) ($line['spare_part_id'] ?? '');
-            $qty = (int) ($line['qty'] ?? 0);
-            if ($qty < 1 || isset($ids[$id]) || ! $id) {
-                throw ValidationException::withMessages(['parts' => 'Each spare part must be unique with a positive integer quantity.']);
-            }
-            $ids[$id] = true;
-            $part = SparePart::find($id);
-            if (! $part || ! $part->active) {
-                throw ValidationException::withMessages(['parts' => 'A planned spare part is unavailable or inactive.']);
-            }
-            $before = (int) $part->stock_quantity;
-            // The conditional decrement is atomic and prevents negative stock, including under contention.
-            $changed = SparePart::where('_id', $id)->where('stock_quantity', '>=', $qty)->decrement('stock_quantity', $qty);
-            if ($changed !== 1) {
-                throw ValidationException::withMessages(['parts' => "Insufficient stock for {$part->sku} ({$part->name})."]);
-            }
-            $unitCost = (float) $part->unit_cost;
-            app(ReorderAlertService::class)->reconcile($part->fresh());
-            $consumed[] = ['spare_part_id' => $id, 'sku' => $part->sku, 'part_name' => $part->name, 'qty' => $qty, 'unit_cost' => $unitCost, 'line_total' => $qty * $unitCost];
-            StockMovement::create([
-                'spare_part_id' => $id, 'movement_type' => 'work_order_consumption',
-                'quantity_delta' => -$qty, 'quantity_before' => $before, 'quantity_after' => $before - $qty,
-                'unit_cost' => $unitCost, 'reference_type' => 'work_order',
-                'reference_id' => (string) $workOrder->getKey(), 'actor_id' => (string) auth()->id(),
-                'notes' => "Parts consumed for work order #{$workOrder->getKey()}",
+        $data = Validator::make($input, [
+            'request_id' => ['required', 'uuid'],
+            'quantity' => [
+                'required', 'numeric', 'min:0.001', 'max:1000000',
+            ],
+            'unit_cost' => [
+                'required', 'numeric', 'min:0', 'max:100000000',
+            ],
+            'reference' => ['required', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ])->validate();
+
+        $quantity = (float) $data['quantity'];
+
+        if (abs($quantity - round($quantity, 3)) > 0.0000001) {
+            throw ValidationException::withMessages([
+                'quantity' => 'Use at most three decimal places.',
             ]);
         }
-        return $consumed;
+
+        $quantity = round($quantity, 3);
+        $unitCost = round((float) $data['unit_cost'], 2);
+        $movementRef = 'MOV-' . strtolower($data['request_id']);
+
+        // Uses the local replica-set URI configured in .env.
+        $client = \App\Support\MongoConnection::client(
+            config('database.connections.mongodb.dsn')
+        );
+
+        $database = $client->selectDatabase(
+            config('database.connections.mongodb.database')
+        );
+
+        $parts = $database->selectCollection('spare_parts');
+        $movements = $database->selectCollection('stock_movements');
+        $partId = new ObjectId((string) $part->getKey());
+        $session = $client->startSession();
+
+        try {
+            \MongoDB\with_transaction(
+                $session,
+                function (Session $session) use (
+                    $parts,
+                    $movements,
+                    $partId,
+                    $quantity,
+                    $unitCost,
+                    $movementRef,
+                    $data,
+                    $actor
+                ): void {
+                    $options = ['session' => $session];
+                    // Reusing the same form must not receive stock twice.
+                    $existing = $movements->findOne(
+                        ['movement_ref' => $movementRef],
+                        $options
+                    );
+
+                    if ($existing) {
+                        $sameReceipt =
+                            (string) $existing['spare_part_id'] === (string) $partId
+                            && (string) $existing['actor_id'] === (string) $actor->getKey()
+                            && $existing['type'] === 'receipt'
+                            && (float) $existing['quantity'] === $quantity
+                            && (float) $existing['unit_cost'] === $unitCost
+                            && $existing['reference'] === $data['reference']
+                            && ($existing['notes'] ?? null) === ($data['notes'] ?? null);
+
+                        if (!$sameReceipt) {
+                            throw ValidationException::withMessages([
+                                'request_id' =>
+                                    'This form was already used for a different receipt. Refresh the inventory page and try again.',
+                            ]);
+                        }
+
+                        // Already recorded: leave the stock and ledger unchanged.
+                        return;
+                    }
+
+                    $current = $parts->findOne(
+                        ['_id' => $partId],
+                        $options
+                    );
+
+                    if (!$current || !($current['is_active'] ?? false)) {
+                        throw ValidationException::withMessages([
+                            'spare_part_id' =>
+                                'Choose an existing active spare part.',
+                        ]);
+                    }
+
+                    if (
+                        ($current['unit'] ?? '') !== 'litre'
+                        && abs($quantity - round($quantity)) > 0.0000001
+                    ) {
+                        throw ValidationException::withMessages([
+                            'quantity' =>
+                                'Pieces, sets and bottles require whole quantities.',
+                        ]);
+                    }
+
+                    $before = (float) (
+                        $current['quantity_in_stock'] ?? 0
+                    );
+                    $after = round($before + $quantity, 3);
+                    $timestamp = new UTCDateTime();
+
+                    $parts->updateOne(
+                        ['_id' => $partId],
+                        ['$set' => [
+                            'quantity_in_stock' => $after,
+                            'updated_at' => $timestamp,
+                        ]],
+                        $options
+                    );
+
+                    $movements->insertOne([
+                        'movement_ref' => $movementRef,
+                        'spare_part_id' => (string) $partId,
+                        'type' => 'receipt',
+                        'quantity' => $quantity,
+                        'balance_before' => $before,
+                        'balance_after' => $after,
+                        'unit_cost' => $unitCost,
+                        'reference' => $data['reference'],
+                        'notes' => $data['notes'] ?? null,
+                        'actor_id' => (string) $actor->getKey(),
+                        'occurred_at' => $timestamp,
+                        'created_at' => $timestamp,
+                        'updated_at' => $timestamp,
+                    ], $options);
+                }
+            );
+        } finally {
+            $session->endSession();
+        }
+
+        return $movementRef;
     }
 }

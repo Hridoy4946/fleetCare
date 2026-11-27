@@ -33,7 +33,7 @@ class Trip extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $collection = 'trips';
+    protected $table = 'trips';
     protected $connection = 'mongodb';
 
     public const STATUS_SCHEDULED   = 'Scheduled';
@@ -148,4 +148,3 @@ class Trip extends Model
         return null;
     }
 }
-

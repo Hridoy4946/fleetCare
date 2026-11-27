@@ -413,7 +413,7 @@ class FuelEfficiencyService
      */
     public function fleetEfficiencySummary(?Carbon $from = null, ?Carbon $to = null): Collection
     {
-        $vehicles = Vehicle::where('lifecycle_state', '!=', Vehicle::LIFECYCLE_RETIRED)->get();
+        $vehicles = Vehicle::all();
 
         return $vehicles->map(function (Vehicle $vehicle) use ($from, $to) {
             $id = (string) $vehicle->getKey();

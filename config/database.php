@@ -34,7 +34,7 @@ return [
                 ...(env('DB_REPLICA_SET') ? ['replicaSet' => env('DB_REPLICA_SET')] : []),
 
                 // TLS / SSL
-                'tls'    => env('DB_TLS', false),
+                ...(env('DB_TLS') !== null ? ['tls' => (bool) env('DB_TLS')] : []),
                 ...(env('DB_TLS_CA_FILE') ? ['tlsCAFile' => env('DB_TLS_CA_FILE')] : []),
 
                 // Auth source (default: same as database)
@@ -44,7 +44,7 @@ return [
                 'readPreference' => env('DB_READ_PREFERENCE', 'primary'),
             ],
             // DSN override — takes precedence over individual fields above
-            'dsn' => env('MONGODB_URI') ?: null,
+            'dsn' => env('MONGODB_URI') ?: (env('DB_DSN') ?: null),
         ],
 
         // ---------------------------------------------------------------
@@ -105,4 +105,3 @@ return [
     ],
 
 ];
-

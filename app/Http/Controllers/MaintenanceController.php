@@ -3,271 +3,358 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
-use App\Models\SparePart;
-use App\Models\Trip;
 use App\Models\Vehicle;
-use App\Models\Vendor;
 use App\Models\WorkOrder;
-use App\Services\InventoryService;
 use App\Services\MaintenanceThresholdService;
-use App\Services\VendorScoreService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Feature 10: Open → Assigned to Vendor → In Progress → Completed → Closed. */
 class MaintenanceController extends Controller
 {
-    use RequiresMaintenanceRole;
-
     public function __construct(
-        private MaintenanceThresholdService $threshold,
-        private InventoryService $inventory,
-        private VendorScoreService $vendorScores
+        protected ?MaintenanceThresholdService $thresholdService = null
     ) {}
 
     public function index(Request $request): View
     {
-        $this->authorizeMaintenanceRead();
-        $query = WorkOrder::with(['vehicle', 'vendor']);
-        if ($request->filled('status')) $query->where('status', $request->input('status'));
-        if ($request->filled('scope')) $query->where('scope', $request->input('scope'));
-        if ($request->filled('vehicle_id')) $query->where('vehicle_id', $request->input('vehicle_id'));
-        return view('maintenance.index', [
-            'workOrders' => $query->orderByDesc('created_at')->paginate(15)->withQueryString(),
-            'statuses' => WorkOrder::STATUSES,
-            'scopes' => WorkOrder::SCOPES,
-        ]);
+        $query = WorkOrder::query();
+
+        if ($status = $request->input('status')) {
+            $query->where('status', $status);
+        }
+
+        $workOrders = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
+        $statuses   = WorkOrder::STATUSES;
+        $scopes     = WorkOrder::SCOPES;
+
+        return view('maintenance.index', compact('workOrders', 'statuses', 'scopes'));
     }
 
     public function create(): View
     {
-        $this->authorizeMaintenanceWrite();
-        return $this->form(new WorkOrder);
-    }
+        $vehicles = Vehicle::whereIn('lifecycle_state', [
+            Vehicle::LIFECYCLE_ACTIVE,
+            Vehicle::LIFECYCLE_IN_MAINTENANCE,
+        ])->orderBy('plate_number')->get();
+        $scopes   = WorkOrder::SCOPES;
 
-    public function edit(WorkOrder $maintenance): View
-    {
-        $this->authorizeMaintenanceWrite();
-        $this->assertEditable($maintenance);
-        return $this->form($maintenance);
-    }
-
-    private function form(WorkOrder $order): View
-    {
-        return view('maintenance.form', [
-            'order' => $order,
-            'vehicles' => Vehicle::where('lifecycle_state', '!=', Vehicle::LIFECYCLE_RETIRED)->orderBy('plate_number')->get(),
-            'vendors' => Vendor::where('active', true)->orderBy('name')->get(),
-            'parts' => SparePart::where('active', true)->orderBy('name')->get(),
-            'scopes' => WorkOrder::SCOPES,
-        ]);
+        return view('maintenance.create', compact('vehicles', 'scopes'));
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $this->authorizeMaintenanceWrite();
-        $data = $this->validated($request);
-        Vehicle::findOrFail($data['vehicle_id']);
-        $this->checkVendor($data['vendor_id'] ?? null);
-        $data['status'] = WorkOrder::STATUS_OPEN;
-        $data['requested_by'] = (string) auth()->id();
-        $data['parts_consumed'] = [];
-        $data['status_history'] = [$this->event(WorkOrder::STATUS_OPEN)];
-        $order = WorkOrder::create($data);
-        AuditLog::record('work_order.created', 'WorkOrder', (string) $order->getKey(), null, $order->toArray());
-        return redirect()->route('maintenance.show', $order)->with('success', 'Work order opened.');
-    }
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            ], true),
+            403
+        );
 
-    public function update(Request $request, WorkOrder $maintenance): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        $this->assertEditable($maintenance);
-        $data = $this->validated($request);
-        Vehicle::findOrFail($data['vehicle_id']);
-        $this->checkVendor($data['vendor_id'] ?? null);
-        $before = $maintenance->toArray();
-        $maintenance->update($data);
-        AuditLog::record('work_order.updated', 'WorkOrder', (string) $maintenance->getKey(), $before, $maintenance->fresh()->toArray());
-        return redirect()->route('maintenance.show', $maintenance)->with('success', 'Work order updated.');
-    }
-
-    /** Resource route uses {maintenance}; custom action routes also use {maintenance}. */
-    public function show(WorkOrder $maintenance): View
-    {
-        $this->authorizeMaintenanceRead();
-        $maintenance->load(['vehicle', 'vendor']);
-        return view('maintenance.show', ['order' => $maintenance]);
-    }
-
-    /** Assign selected vendor (legacy name: approve). */
-    public function approve(Request $request, WorkOrder $maintenance): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        if (! in_array($maintenance->status, [WorkOrder::STATUS_OPEN, WorkOrder::STATUS_PENDING_APPROVAL], true)) {
-            return back()->with('error', 'Only Open / Pending Approval orders can be assigned.');
-        }
-        $data = $request->validate(['vendor_id' => ['required', 'string']]);
-        $this->checkVendor($data['vendor_id']);
-        $before = $maintenance->toArray();
-        $maintenance->update([
-            'vendor_id' => $data['vendor_id'], 'status' => WorkOrder::STATUS_ASSIGNED,
-            'approved_by' => (string) auth()->id(),
-            'status_history' => $this->addEvent($maintenance, WorkOrder::STATUS_ASSIGNED),
-        ]);
-        AuditLog::record('work_order.assigned', 'WorkOrder', (string) $maintenance->getKey(), $before, $maintenance->toArray());
-        return back()->with('success', 'Work order assigned to vendor.');
-    }
-
-    public function start(WorkOrder $maintenance): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        if (! in_array($maintenance->status, [WorkOrder::STATUS_ASSIGNED, WorkOrder::STATUS_APPROVED], true)) {
-            return back()->with('error', 'Order must be assigned before work begins.');
-        }
-        if (! $maintenance->vendor_id || ! Vendor::where('_id', $maintenance->vendor_id)->where('active', true)->exists()) {
-            return back()->with('error', 'Choose an active vendor first.');
-        }
-        if (Trip::where('vehicle_id', $maintenance->vehicle_id)->whereIn('status', [Trip::STATUS_SCHEDULED, Trip::STATUS_IN_PROGRESS])->exists()) {
-            return back()->with('error', 'Cannot start maintenance while the vehicle has an active or scheduled trip.');
-        }
-        $before = $maintenance->toArray();
-        DB::connection('mongodb')->transaction(function () use ($maintenance): void {
-            $maintenance->update(['status' => WorkOrder::STATUS_IN_PROGRESS, 'started_at' => now(),
-                'status_history' => $this->addEvent($maintenance, WorkOrder::STATUS_IN_PROGRESS)]);
-            Vehicle::where('_id', $maintenance->vehicle_id)->where('lifecycle_state', '!=', Vehicle::LIFECYCLE_RETIRED)
-                ->update(['lifecycle_state' => Vehicle::LIFECYCLE_IN_MAINTENANCE]);
-            AuditLog::record('work_order.started', 'WorkOrder', (string) $maintenance->getKey(), null, ['status' => WorkOrder::STATUS_IN_PROGRESS]);
-        });
-        return back()->with('success', 'Work started; vehicle placed In Maintenance.');
-    }
-
-    /** Stock decrement, movement posting, WO completion and vehicle cost are atomic. */
-    public function complete(Request $request, WorkOrder $maintenance): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        $data = $request->validate([
-            'completed_date' => ['required', 'date', 'before_or_equal:today'],
-            'odometer_at_service' => ['required', 'numeric', 'min:0'],
-            'invoice_reference' => ['nullable', 'string', 'max:100'],
-            'labor_cost' => ['required', 'numeric', 'min:0'],
-            'quality_rating' => ['nullable', 'integer', 'min:1', 'max:5'],
-        ]);
-
-        DB::connection('mongodb')->transaction(function () use ($maintenance, $data): void {
-            $maintenance->refresh();
-            if ($maintenance->status !== WorkOrder::STATUS_IN_PROGRESS) {
-                throw ValidationException::withMessages(['status' => 'Only In Progress orders can be completed.']);
-            }
-            $before = $maintenance->toArray();
-            $consumed = $this->inventory->consumeForWorkOrder($maintenance);
-            $partCost = collect($consumed)->sum('line_total');
-            $total = $partCost + (float) $data['labor_cost'];
-            $maintenance->update($data + [
-                'status' => WorkOrder::STATUS_COMPLETED, 'parts_consumed' => $consumed, 'cost' => $total,
-                'status_history' => $this->addEvent($maintenance, WorkOrder::STATUS_COMPLETED),
-            ]);
-            Vehicle::where('_id', $maintenance->vehicle_id)->increment('maintenance_cost_total', $total);
-            if ($maintenance->scope === WorkOrder::SCOPE_PREVENTIVE) {
-                $this->threshold->advanceServiceThreshold((string) $maintenance->vehicle_id);
-            }
-            $stillOpen = WorkOrder::where('vehicle_id', $maintenance->vehicle_id)
-                ->where('status', WorkOrder::STATUS_IN_PROGRESS)->exists();
-            if (! $stillOpen) {
-                Vehicle::where('_id', $maintenance->vehicle_id)->where('lifecycle_state', Vehicle::LIFECYCLE_IN_MAINTENANCE)
-                    ->update(['lifecycle_state' => Vehicle::LIFECYCLE_ACTIVE]);
-            }
-            AuditLog::record('work_order.completed', 'WorkOrder', (string) $maintenance->getKey(), $before, $maintenance->fresh()->toArray());
-            if ($maintenance->vendor_id && ($vendor = Vendor::find($maintenance->vendor_id))) {
-                $this->vendorScores->refresh($vendor);
-            }
-        });
-        return redirect()->route('maintenance.show', $maintenance)->with('success', 'Completed. Inventory, maintenance cost, and vendor score updated.');
-    }
-
-    public function close(WorkOrder $maintenance): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        if ($maintenance->status !== WorkOrder::STATUS_COMPLETED) {
-            return back()->with('error', 'Only Completed work orders can be closed.');
-        }
-        if (! $maintenance->no_parts_required
-            && ($maintenance->parts_planned ?? [])
-            && count($maintenance->parts_planned) !== count($maintenance->parts_consumed ?? [])) {
-            return back()->with('error', 'Cannot close: consumed parts do not match planned parts.');
-        }
-        $before = $maintenance->toArray();
-        $maintenance->update(['status' => WorkOrder::STATUS_CLOSED, 'closed_at' => now(),
-            'status_history' => $this->addEvent($maintenance, WorkOrder::STATUS_CLOSED)]);
-        AuditLog::record('work_order.closed', 'WorkOrder', (string) $maintenance->getKey(), $before, $maintenance->toArray());
-        return back()->with('success', 'Work order closed.');
-    }
-
-    public function destroy(WorkOrder $maintenance): RedirectResponse
-    {
-        $this->authorizeMaintenanceWrite();
-        if (! in_array($maintenance->status, [WorkOrder::STATUS_OPEN, WorkOrder::STATUS_PENDING_APPROVAL], true)) {
-            return back()->with('error', 'Only unassigned work orders may be cancelled.');
-        }
-        $before = $maintenance->toArray();
-        $maintenance->update(['status' => WorkOrder::STATUS_CANCELLED,
-            'status_history' => $this->addEvent($maintenance, WorkOrder::STATUS_CANCELLED)]);
-        AuditLog::record('work_order.cancelled', 'WorkOrder', (string) $maintenance->getKey(), $before, $maintenance->toArray());
-        return redirect()->route('maintenance.index')->with('success', 'Work order cancelled.');
-    }
-
-    private function validated(Request $request): array
-    {
-        $data = $request->validate([
-            'vehicle_id' => ['required', 'string'],
-            'vendor_id' => ['nullable', 'string'],
-            'scope' => ['required', Rule::in(WorkOrder::SCOPES)],
+        $validated = $request->validate([
+            'vehicle_id' => [
+                'required',
+                'string',
+            \Illuminate\Validation\Rule::exists(Vehicle::class, '_id')
+                ->whereIn('lifecycle_state', [
+                    Vehicle::LIFECYCLE_ACTIVE,
+                    Vehicle::LIFECYCLE_IN_MAINTENANCE,
+                ]),
+            ],
+            'scope' => [
+                'required',
+                \Illuminate\Validation\Rule::in(WorkOrder::SCOPES),
+            ],
+            'estimated_cost' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'description' => ['required', 'string', 'max:1000'],
-            'scheduled_date' => ['nullable', 'date'],
-            'promised_completion_date' => ['nullable', 'date', 'after_or_equal:scheduled_date'],
-            'estimated_cost' => ['nullable', 'numeric', 'min:0'],
-            'labor_cost' => ['nullable', 'numeric', 'min:0'],
-            'parts_planned' => ['nullable', 'array', 'max:20'],
-            'parts_planned.*.spare_part_id' => ['required', 'string', 'distinct'],
-            'parts_planned.*.qty' => ['required', 'integer', 'min:1'],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'labor_cost' => [
+                'nullable', 'numeric', 'min:0', 'max:100000000',
+            ],
         ]);
-        $data['no_parts_required'] = $request->boolean('no_parts_required');
-        $data['parts_planned'] = array_values(array_filter($data['parts_planned'] ?? [], fn ($p) => ! empty($p['spare_part_id'])));
-        if ($data['no_parts_required'] && $data['parts_planned']) {
-            throw ValidationException::withMessages(['parts_planned' => 'Select either No parts required or a planned parts list.']);
+
+        $validated['labor_cost'] = round(
+            (float) ($validated['labor_cost'] ?? 0),
+            2
+        );
+        $validated['cost'] = $validated['labor_cost'];
+        $validated['parts_consumed'] = [];
+        $validated['status'] = WorkOrder::STATUS_PENDING_APPROVAL;
+        $validated['requested_by'] = (string) $request->user()->getKey();
+
+        app(\App\Services\WorkOrderCreationService::class)->create($validated);
+
+        return redirect()
+            ->route('maintenance.index')
+            ->with('success', 'Work order submitted.');
+    }
+
+    public function show(string $maintenance): View
+    {
+        $workOrder = WorkOrder::findOrFail($maintenance);
+
+        $spareParts = \App\Models\SparePart::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $vendors = \App\Models\Vendor::where('is_active', true)
+            ->orderBy('business_name')
+            ->get();
+
+        $assignedVendor = $workOrder->vendor_id
+            ? \App\Models\Vendor::find($workOrder->vendor_id)
+            : null;
+
+        return view('maintenance.show', compact(
+            'workOrder',
+            'spareParts',
+            'vendors',
+            'assignedVendor'
+        ));
+    }
+
+    public function assignVendor(
+        Request $request,
+        WorkOrder $workOrder
+    ): RedirectResponse {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            ], true),
+            403
+        );
+
+        $data = $request->validate([
+            'vendor_id' => ['required', 'string'],
+            'scheduled_date' => [
+                'required', 'date_format:Y-m-d', 'after_or_equal:today',
+            ],
+        ]);
+
+        $vendor = \App\Models\Vendor::whereKey($data['vendor_id'])
+            ->where('is_active', true)
+            ->first();
+
+        if (!$vendor) {
+            return back()->withInput()->withErrors([
+                'vendor_id' => 'Choose an existing active vendor.',
+            ]);
         }
-        foreach ($data['parts_planned'] as $line) {
-            if (! SparePart::where('_id', $line['spare_part_id'])->where('active', true)->exists()) {
-                throw ValidationException::withMessages(['parts_planned' => 'A selected spare part is not available.']);
-            }
+
+        $updated = WorkOrder::whereKey($workOrder->getKey())
+            ->where('status', WorkOrder::STATUS_APPROVED)
+            ->update([
+                'vendor_id' => (string) $vendor->getKey(),
+                'scheduled_date' => new \MongoDB\BSON\UTCDateTime(
+                    \Carbon\Carbon::parse($data['scheduled_date'])->startOfDay()
+                ),
+                'status' => WorkOrder::STATUS_ASSIGNED,
+            ]);
+
+        if (!$updated) {
+            return back()->withErrors([
+                'status' => 'Only an Approved work order can be assigned.',
+            ]);
         }
-        return $data;
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Work order assigned to vendor.');
     }
 
-    private function checkVendor(?string $vendorId): void
-    {
-        if ($vendorId && ! Vendor::where('_id', $vendorId)->where('active', true)->exists()) {
-            throw ValidationException::withMessages(['vendor_id' => 'Select an active vendor.']);
+    public function startRepair(
+        Request $request,
+        WorkOrder $workOrder
+    ): RedirectResponse {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            ], true),
+            403
+        );
+
+        if (\App\Models\Trip::where('vehicle_id', $workOrder->vehicle_id)
+            ->whereIn('status', [\App\Models\Trip::STATUS_SCHEDULED, \App\Models\Trip::STATUS_IN_PROGRESS])->exists()) {
+            return back()->withErrors(['status'=>'Cannot start maintenance while the vehicle has an active or scheduled trip.']);
         }
+
+        $vendor = \App\Models\Vendor::whereKey($workOrder->vendor_id)
+            ->where('is_active', true)
+            ->first();
+
+        if (!$vendor) {
+            return back()->withErrors([
+                'vendor_id' => 'The assigned vendor must exist and be active.',
+            ]);
+        }
+
+        $updated = WorkOrder::whereKey($workOrder->getKey())
+            ->where('status', WorkOrder::STATUS_ASSIGNED)
+            ->where('vendor_id', (string) $vendor->getKey())
+            ->update([
+                'status' => WorkOrder::STATUS_IN_PROGRESS,
+            ]);
+
+        if (!$updated) {
+            return back()->withErrors([
+                'status' =>
+                    'This order has changed or is not Assigned to Vendor. Refresh the page.',
+            ]);
+        }
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Repair started.');
     }
 
-    private function assertEditable(WorkOrder $order): void
-    {
-        abort_unless(in_array($order->status, [WorkOrder::STATUS_OPEN, WorkOrder::STATUS_PENDING_APPROVAL, WorkOrder::STATUS_ASSIGNED], true), 403,
-            'You can only edit a work order before work begins.');
+    public function closeOrder(
+        Request $request,
+        WorkOrder $workOrder,
+        \App\Services\WorkOrderClosureService $closure
+    ): RedirectResponse {
+        abort_unless($request->user(), 403);
+
+        $closure->close(
+            $workOrder,
+            $request->only('closure_confirmed', 'service_interval_km', 'service_interval_days'),
+            $request->user()
+        );
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Work order closed. Its cost has been posted to the vehicle.');
     }
 
-    private function event(string $status): array
+    public function issuePart(
+        Request $request,
+        WorkOrder $workOrder,
+        \App\Services\WorkOrderInventoryService $inventory
+    ): RedirectResponse {
+        abort_unless($request->user(), 403);
+
+        $movementRef = $inventory->issue(
+            $workOrder,
+            $request->only('request_id', 'spare_part_id', 'quantity'),
+            $request->user()
+        );
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Part issued. Movement: ' . $movementRef);
+    }
+    public function reject(Request $request, WorkOrder $workOrder): RedirectResponse
     {
-        return ['status' => $status, 'at' => now()->toIso8601String(), 'actor_id' => (string) auth()->id()];
+        $d=$request->validate(['reason'=>'required|string|max:1000']);
+        $updated=WorkOrder::whereKey($workOrder->getKey())->where('status',WorkOrder::STATUS_PENDING_APPROVAL)
+            ->update(['status'=>WorkOrder::STATUS_REJECTED,'rejection_reason'=>$d['reason'],'rejected_by'=>(string)$request->user()->getKey()]);
+        if(!$updated) return back()->withErrors(['status'=>'Only a pending order can be rejected.']);
+        AuditLog::record('work_order.rejected','WorkOrder',(string)$workOrder->getKey(),['status'=>WorkOrder::STATUS_PENDING_APPROVAL],['status'=>WorkOrder::STATUS_REJECTED,'reason'=>$d['reason']],$request->user());
+        return back()->with('success','Work order rejected.');
     }
 
-    private function addEvent(WorkOrder $order, string $status): array
-    {
-        return array_merge($order->status_history ?? [], [$this->event($status)]);
+    public function approve(
+        Request $request,
+        WorkOrder $workOrder
+    ): RedirectResponse {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            ], true),
+            403
+        );
+
+        // Only change an order that is still awaiting approval.
+        $updated = WorkOrder::whereKey($workOrder->getKey())
+            ->where('status', WorkOrder::STATUS_PENDING_APPROVAL)
+            ->update([
+                'status' => WorkOrder::STATUS_APPROVED,
+                'approved_by' => (string) $request->user()->getKey(),
+            ]);
+
+        if (!$updated) {
+            return redirect()
+                ->route('maintenance.show', $workOrder->getKey())
+                ->withErrors([
+                    'status' => 'This order is no longer pending approval. Check its current status.',
+                ]);
+        }
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Work order approved.');
+    }
+
+    public function complete(
+        Request $request,
+        WorkOrder $workOrder
+    ): RedirectResponse {
+        abort_unless(
+            $request->user()
+            && $request->user()->is_active
+            && in_array($request->user()->role, [
+                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            ], true),
+            403
+        );
+
+        $vehicle = Vehicle::findOrFail($workOrder->vehicle_id);
+
+        if ($vehicle->lifecycle_state === Vehicle::LIFECYCLE_RETIRED) {
+            return back()->withErrors([
+                'vehicle_id' => 'A retired vehicle cannot use this repair-completion workflow.',
+            ]);
+        }
+
+        $minimumOdometer = max(
+            (float) ($vehicle->odometer_km ?? 0),
+            (float) ($vehicle->last_service_km ?? 0)
+        );
+
+        $data = $request->validate([
+            'completed_date' => [
+                'required',
+                'date_format:Y-m-d',
+                'after_or_equal:' . $workOrder->created_at->format('Y-m-d'),
+                'before_or_equal:today',
+            ],
+            'odometer_at_service' => [
+                'required',
+                'numeric',
+                'min:' . $minimumOdometer,
+                'max:10000000',
+            ],
+            'invoice_reference' => ['nullable', 'string', 'max:100'],
+            'parts_confirmed' => ['required', 'accepted'],
+        ]);
+
+        $updated = WorkOrder::whereKey($workOrder->getKey())
+            ->where('status', WorkOrder::STATUS_IN_PROGRESS)
+            ->update([
+                'status' => WorkOrder::STATUS_COMPLETED,
+                'completed_date' => new \MongoDB\BSON\UTCDateTime(
+                    \Carbon\Carbon::parse($data['completed_date'])->startOfDay()
+                ),
+                'odometer_at_service' => (float) $data['odometer_at_service'],
+                'invoice_reference' => $data['invoice_reference'] ?? null,
+                'parts_reviewed_at' => new \MongoDB\BSON\UTCDateTime(),
+                'completed_by' => (string) $request->user()->getKey(),
+            ]);
+
+        if (!$updated) {
+            return back()->withErrors([
+                'status' => 'Only an In Progress work order can be completed.',
+            ]);
+        }
+
+        return redirect()
+            ->route('maintenance.show', $workOrder->getKey())
+            ->with('success', 'Repair completed.');
     }
 }

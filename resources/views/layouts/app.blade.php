@@ -140,7 +140,7 @@
                 Fuel Logs
             </x-nav-link>
 
-            @if(in_array(auth()->user()?->role, ['super_admin', 'fleet_manager', 'maintenance_staff', 'finance']))
+            @if(in_array(auth()->user()?->role, ['super_admin', 'fleet_manager', 'maintenance_staff', 'finance', 'manager', 'admin']))
             {{-- Section: Maintenance --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Maintenance</p>
 
@@ -154,9 +154,11 @@
             </x-nav-link>
 
             <x-nav-link href="{{ route('vendors.index') }}" :active="request()->routeIs('vendors.*')">Vendor Directory</x-nav-link>
-            <x-nav-link href="{{ route('parts.index') }}" :active="request()->routeIs('parts.*')">Spare Parts &amp; Stock</x-nav-link>
+            <x-nav-link href="{{ route('inventory.index') }}" :active="request()->routeIs('inventory.index')">Spare Parts &amp; Stock</x-nav-link>
             <x-nav-link href="{{ route('maintenance-alerts.index') }}" :active="request()->routeIs('maintenance-alerts.*')">Maintenance Alerts</x-nav-link>
             <x-nav-link href="{{ route('tires.index') }}" :active="request()->routeIs('tires.*')">Tires &amp; Tread</x-nav-link>
+            <x-nav-link href="{{ route('inventory.reorder') }}" :active="request()->routeIs('inventory.reorder')">Reorder Alerts</x-nav-link>
+            <x-nav-link href="{{ route('inventory.ledger') }}" :active="request()->routeIs('inventory.ledger')">Warehouse Ledger</x-nav-link>
 
             @endif
 
@@ -354,4 +356,3 @@
 @stack('scripts')
 </body>
 </html>
-

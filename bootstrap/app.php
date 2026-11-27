@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->alias(['fleet.operations' => \App\Http\Middleware\FleetOperations::class]);
         // FleetCare uses the default Laravel 'web' and 'api' middleware groups.
         $middleware->appendToGroup('web', [\App\Http\Middleware\RestrictClientPortal::class]);
     })
