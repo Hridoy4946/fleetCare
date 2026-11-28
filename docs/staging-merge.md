@@ -1,8 +1,10 @@
+> **Superseded:** the project now follows main's `backend/` + `frontend/` layout. See `docs/main-structure-merge.md`.
+
 # Staging merge review
 
 Prepared against Projukti commit `7f7e8a405e89a6fc8a5654d24df65c5b7804f4fe` and staging commit `700a382ca8117ff6613b7de50495d74c1fd9ed1a`.
 
-This merge uses staging's standard Laravel folders (`app`, `config`, `routes`, `database`, `resources/views`) and its unchanged composer.json/composer.lock dependency pair: Laravel 13 and MongoDB Laravel 5.12. Dependencies must be installed again. The old backend/frontend duplicate sources are removed.
+This (superseded) merge used staging's standard Laravel folders (`app`, `config`, `routes`, `database`, `resources/views`) and its unchanged composer.json/composer.lock dependency pair: Laravel 13 and MongoDB Laravel 5.12. Dependencies must be installed again. The old backend/frontend duplicate sources are removed.
 
 Preserved: client booking approval/dispatch links, client portal restrictions, trip role checks, fuel recording and anomaly detection, toll/parking expenses, trip operating-cost allocation, and teammate navigation. Projukti's transactional inventory and closure services, maintenance policy, vendor scoring, tire lifecycle and tests are moved into the shared structure. Dispatch checks maintenance grace, open repairs and installed tire replacement in addition to existing driver/trip/document rules. A repair cannot start while a scheduled or active trip exists.
 
