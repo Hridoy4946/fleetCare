@@ -88,8 +88,11 @@ class DispatchService
             $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] is already assigned to an ongoing/scheduled trip.";
         }
 
-        // --- Rule 3 (Feature 1): Insurance expiry ------------------------
-        if ($vehicle->insurance_expiry && Carbon::parse($vehicle->insurance_expiry)->isPast()) {
+        // --- Rule 3 (Feature 1 & 15): Insurance expiry ------------------------
+        $expiredPolicy = app(InsuranceExpiryService::class)->getBlockingExpiredInsurancePolicy($vehicleId);
+        if ($expiredPolicy) {
+            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] insurance policy [{$expiredPolicy->policy_number}] expired on " . Carbon::parse($expiredPolicy->expiry_date)->format('d M Y') . ".";
+        } elseif ($vehicle->insurance_expiry && Carbon::parse($vehicle->insurance_expiry)->isPast()) {
             $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] insurance expired on " . Carbon::parse($vehicle->insurance_expiry)->format('d M Y') . ".";
         }
 
