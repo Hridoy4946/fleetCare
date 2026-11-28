@@ -64,14 +64,14 @@ Other FleetCare roles retain their existing non-client permissions except that o
 
 ## Files changed for Feature 6
 
-- `app/Models/ClientBooking.php`, `app/Models/User.php`, `app/Models/Trip.php`
-- `app/Services/ClientBookingService.php`
-- `app/Http/Controllers/ClientBookingController.php`, `app/Http/Controllers/TripController.php`, `app/Http/Controllers/Auth/AuthController.php`
-- `app/Http/Middleware/RestrictClientPortal.php`, `bootstrap/app.php`
-- `routes/web.php`
-- `resources/views/bookings/*.blade.php`, `resources/views/trips/dispatch.blade.php`, `resources/views/trips/show.blade.php`, `resources/views/layouts/app.blade.php`
-- `database/migrations/2026_11_07_000003_create_client_booking_indexes.php`
-- `database/seeders/ClientBookingDemoSeeder.php`
+- `backend/app/Models/ClientBooking.php`, `backend/app/Models/User.php`, `backend/app/Models/Trip.php`
+- `backend/app/Services/ClientBookingService.php`
+- `backend/app/Http/Controllers/ClientBookingController.php`, `backend/app/Http/Controllers/TripController.php`, `backend/app/Http/Controllers/Auth/AuthController.php`
+- `backend/app/Http/Middleware/RestrictClientPortal.php`, `backend/bootstrap/app.php`
+- `backend/routes/web.php`
+- `frontend/views/bookings/*.blade.php`, `frontend/views/trips/dispatch.blade.php`, `frontend/views/trips/show.blade.php`, `frontend/views/layouts/app.blade.php`
+- `backend/database/migrations/2026_11_07_000003_create_client_booking_indexes.php`
+- `backend/database/seeders/ClientBookingDemoSeeder.php`
 - `tests/Unit/ClientBookingRulesTest.php`, `tests/Feature/ClientBookingPortalTest.php`, `phpunit.xml`
 
 ## Tests and limitations
