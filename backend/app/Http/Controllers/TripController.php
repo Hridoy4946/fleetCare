@@ -129,6 +129,13 @@ class TripController extends Controller
 
         // Delegate all eligibility rules to the domain service
         if (! $this->dispatchService->canDispatch($validated['vehicle_id'], $validated['driver_id'])) {
+            app(\App\Services\AuditLogger::class)->logDispatchBlocked(
+                vehicleId: $validated['vehicle_id'],
+                driverId:  $validated['driver_id'],
+                errors:    $this->dispatchService->getErrors(),
+                actor:     auth()->user()
+            );
+
             return back()
                 ->withInput()
                 ->withErrors(['dispatch' => $this->dispatchService->getErrors()]);
