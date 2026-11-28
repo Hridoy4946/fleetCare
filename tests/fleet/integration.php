@@ -147,7 +147,30 @@ try {
     echo "\nSUCCESS: $checks integration checks passed in $testDatabase.\n";
 } finally {
     // Only this process's generated database is eligible for removal.
-    if(str_starts_with($testDatabase,'fleetcare_verify_') && $testDatabase!==$original) $client->dropDatabase($testDatabase);
+    if (str_starts_with($testDatabase, 'fleetcare_verify_') && $testDatabase !== $original) {
+        try {
+            $client->dropDatabase($testDatabase);
+        } catch (MongoDB\Driver\Exception\CommandException $e) {
+            // Atlas users without dbAdmin/dropDatabase cannot drop the temp DB itself;
+            // fall back to dropping or clearing collections inside $testDatabase only.
+            $cleaned = 0;
+            try {
+                foreach ($db->listCollections() as $collectionInfo) {
+                    $colName = $collectionInfo->getName();
+                    try {
+                        $db->dropCollection($colName);
+                        $cleaned++;
+                    } catch (Throwable) {
+                        $db->selectCollection($colName)->deleteMany([]);
+                        $cleaned++;
+                    }
+                }
+            } catch (Throwable) {
+                // Ignore if listing collections is also restricted.
+            }
+            fwrite(STDERR, "NOTE: dropDatabase denied on {$testDatabase} ({$e->getMessage()}); cleaned {$cleaned} temporary collection(s) instead.\n");
+        }
+    }
     config(['database.connections.mongodb.database'=>$original]);
     Illuminate\Support\Facades\DB::purge('mongodb');
 }
