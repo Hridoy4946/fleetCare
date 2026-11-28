@@ -105,7 +105,7 @@ try {
         'status'=>'Completed','scope'=>'Corrective','cost'=>450,'status_history'=>[],
         'completed_date'=>new UTCDateTime(now()->startOfDay()),'odometer_at_service'=>10000]);
     $db->selectCollection('vehicles')->updateOne(['_id'=>new MongoDB\BSON\ObjectId((string)$vehicle->getKey())],['$inc'=>['total_maintenance_cost'=>450]]);
-    $alignment=require __DIR__.'/../../database/migrations/2026_11_06_000001_align_merged_fleet_records.php';
+    $alignment=require __DIR__.'/../../backend/database/migrations/2026_11_06_000001_align_merged_fleet_records.php';
     $alignment->up(); $alignment->up();
     expect(SparePart::findOrFail((string)$legacyPartId)->quantity_in_stock==7,'legacy stock balance preserved across repeated migration');
     expect(Tire::findOrFail((string)$legacyTireId)->serial==='LEGACY-TIRE','legacy tire serial migrated');
@@ -115,9 +115,9 @@ try {
     // Old snapshots can coexist with per-rule staging alert history.
     $db->selectCollection('maintenance_alerts')->dropIndex('vehicle_id_1');
     $db->selectCollection('maintenance_alerts')->insertOne(['vehicle_id'=>(string)$vehicle->getKey(),'rule_key'=>'mileage:10000','status'=>'Resolved']);
-    foreach(glob(__DIR__.'/../../database/migrations/*projukti_indexes.php') as $file) { $migration=require $file; $migration->up(); $migration->up(); }
-    foreach(glob(__DIR__.'/../../database/migrations/2026_11_09*.php') as $file) { $migration=require $file; $migration->up(); $migration->up(); }
-    $migration=require __DIR__.'/../../database/migrations/2026_11_14_000003_add_fleet_module_indexes.php'; $migration->up(); $migration->up();
+    foreach(glob(__DIR__.'/../../backend/database/migrations/*projukti_indexes.php') as $file) { $migration=require $file; $migration->up(); $migration->up(); }
+    foreach(glob(__DIR__.'/../../backend/database/migrations/2026_11_09*.php') as $file) { $migration=require $file; $migration->up(); $migration->up(); }
+    $migration=require __DIR__.'/../../backend/database/migrations/2026_11_14_000003_add_fleet_module_indexes.php'; $migration->up(); $migration->up();
     expect(true,'equivalent index names from both branches are reusable');
     app(FleetAlertService::class)->refresh();app(FleetAlertService::class)->refresh();
     expect($db->selectCollection('maintenance_alerts')->countDocuments(['rule_key'=>'fleet_summary'])===1,'summary alert does not overwrite legacy rule history');
