@@ -1,10 +1,18 @@
 #!/usr/bin/env php
 <?php
 
+use Symfony\Component\Console\Input\ArgvInput;
+
 define('LARAVEL_START', microtime(true));
 
-require __DIR__.'/vendor/autoload.php';
+// Register Composer autoloader
+if (file_exists(__DIR__.'/vendor/autoload.php')) {
+    require __DIR__.'/vendor/autoload.php';
+}
 
-$status = (require_once __DIR__.'/bootstrap/app.php')->handleCommand(new Symfony\Component\Console\Input\ArgvInput);
+// Bootstrap Laravel and handle the command
+$status = (require_once __DIR__.'/backend/bootstrap/app.php')
+    ->handleCommand(new ArgvInput);
 
 exit($status);
+
