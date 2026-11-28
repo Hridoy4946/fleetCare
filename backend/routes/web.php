@@ -14,6 +14,8 @@ use App\Http\Controllers\SparePartController;
 use App\Http\Controllers\TireController;
 use App\Http\Controllers\MaintenanceAlertController;
 use App\Http\Controllers\ClientBookingController;
+use App\Http\Controllers\ImportController;
+use App\Http\Controllers\InsurancePolicyController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -62,16 +64,18 @@ Route::middleware(['auth'])->group(function () {
     // Feature 1: Fleet Vehicle Lifecycle & Registration Management
     //   PATCH /vehicles/{v}/state  → transitionState  vehicles.state
     // -----------------------------------------------------------------------
-    Route::patch('/vehicles/{vehicle}/state', [VehicleController::class, 'transitionState'])->name('vehicles.state');
-    Route::resource('vehicles', VehicleController::class);
+    Route::middleware('fleet.operations')->group(function () {
+        Route::patch('/vehicles/{vehicle}/state', [VehicleController::class, 'transitionState'])->name('vehicles.state');
+        Route::resource('vehicles', VehicleController::class);
 
-    // -----------------------------------------------------------------------
-    // 2B. DRIVERS — Feature 2: Driver License & Compliance Document Vault
-    // -----------------------------------------------------------------------
-    Route::post('/drivers/{driver}/documents', [DriverDocumentController::class, 'store'])->name('drivers.documents.store');
-    Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download');
-    Route::delete('/drivers/{driver}/documents/{document}', [DriverDocumentController::class, 'destroy'])->name('drivers.documents.destroy');
-    Route::resource('drivers', DriverController::class);
+        // -----------------------------------------------------------------------
+        // 2B. DRIVERS — Feature 2: Driver License & Compliance Document Vault
+        // -----------------------------------------------------------------------
+        Route::post('/drivers/{driver}/documents', [DriverDocumentController::class, 'store'])->name('drivers.documents.store');
+        Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download');
+        Route::delete('/drivers/{driver}/documents/{document}', [DriverDocumentController::class, 'destroy'])->name('drivers.documents.destroy');
+        Route::resource('drivers', DriverController::class);
+    });
 
     // Feature 6 — authenticated internal client booking portal and manager review queue
     Route::get('/bookings', [ClientBookingController::class, 'index'])->name('bookings.index');
@@ -137,9 +141,10 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // -----------------------------------------------------------------------
-    // 2G. AUDIT LOGS (read-only; restricted by Gate in controller)
+    // 2G. AUDIT LOGS (read-only + export; restricted by AuditLogger in controller)
     // -----------------------------------------------------------------------
     Route::get('/audit-logs',             [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('/audit-logs/export',      [AuditLogController::class, 'export'])->name('audit-logs.export');
     Route::get('/audit-logs/{auditLog}',  [AuditLogController::class, 'show'])->name('audit-logs.show');
 
 });
@@ -189,3 +194,30 @@ Route::middleware(['auth', 'fleet.operations'])->group(function () {
 });
 
 Route::get('/parts', fn () => redirect()->route('inventory.index'))->middleware(['auth', 'fleet.operations'])->name('parts.index');
+
+// ===========================================================================
+// Feature 19 — Bulk Asset & Fleet Data Import Processor
+// ===========================================================================
+Route::middleware(['auth', 'fleet.operations'])->prefix('imports')->name('imports.')->group(function () {
+    Route::get('/',          [ImportController::class, 'index'])->name('index');
+    Route::post('/',         [ImportController::class, 'store'])->name('store');
+    Route::get('/template',  [ImportController::class, 'template'])->withoutMiddleware('fleet.operations')->name('template');
+});
+
+// ===========================================================================
+// Feature 15 — Insurance Policy & Expiry Notification Pipeline
+// ===========================================================================
+Route::middleware(['auth'])->prefix('insurance')->name('insurance.')->group(function () {
+    // READ routes — accessible to all authenticated staff (finance/super_admin included via fleet.operations open reads)
+    Route::get('/',          [InsurancePolicyController::class, 'index'])->name('index');
+    Route::get('/create',    [InsurancePolicyController::class, 'create'])->middleware('fleet.operations')->name('create');
+    Route::get('/{policy}',  [InsurancePolicyController::class, 'show'])->name('show');
+
+    // WRITE routes — fleet.operations middleware (fleet_manager, maintenance_staff, manager, admin)
+    Route::post('/',                      [InsurancePolicyController::class, 'store'])->middleware('fleet.operations')->name('store');
+    Route::get('/{policy}/edit',          [InsurancePolicyController::class, 'edit'])->middleware('fleet.operations')->name('edit');
+    Route::put('/{policy}',               [InsurancePolicyController::class, 'update'])->middleware('fleet.operations')->name('update');
+    Route::delete('/{policy}',            [InsurancePolicyController::class, 'destroy'])->middleware('fleet.operations')->name('destroy');
+    Route::get('/{policy}/renew',         [InsurancePolicyController::class, 'renewForm'])->middleware('fleet.operations')->name('renew.form');
+    Route::post('/{policy}/renew',        [InsurancePolicyController::class, 'renew'])->middleware('fleet.operations')->name('renew');
+});
