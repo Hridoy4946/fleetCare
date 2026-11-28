@@ -14,6 +14,7 @@ use App\Http\Controllers\SparePartController;
 use App\Http\Controllers\TireController;
 use App\Http\Controllers\MaintenanceAlertController;
 use App\Http\Controllers\ClientBookingController;
+use App\Http\Controllers\InsurancePolicyController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -189,3 +190,21 @@ Route::middleware(['auth', 'fleet.operations'])->group(function () {
 });
 
 Route::get('/parts', fn () => redirect()->route('inventory.index'))->middleware(['auth', 'fleet.operations'])->name('parts.index');
+
+// ===========================================================================
+// Feature 15 — Insurance Policy & Expiry Notification Pipeline
+// ===========================================================================
+Route::middleware(['auth'])->prefix('insurance')->name('insurance.')->group(function () {
+    // READ routes — accessible to all authenticated staff (finance/super_admin included via fleet.operations open reads)
+    Route::get('/',          [InsurancePolicyController::class, 'index'])->name('index');
+    Route::get('/create',    [InsurancePolicyController::class, 'create'])->middleware('fleet.operations')->name('create');
+    Route::get('/{policy}',  [InsurancePolicyController::class, 'show'])->name('show');
+
+    // WRITE routes — fleet.operations middleware (fleet_manager, maintenance_staff, manager, admin)
+    Route::post('/',                      [InsurancePolicyController::class, 'store'])->middleware('fleet.operations')->name('store');
+    Route::get('/{policy}/edit',          [InsurancePolicyController::class, 'edit'])->middleware('fleet.operations')->name('edit');
+    Route::put('/{policy}',               [InsurancePolicyController::class, 'update'])->middleware('fleet.operations')->name('update');
+    Route::delete('/{policy}',            [InsurancePolicyController::class, 'destroy'])->middleware('fleet.operations')->name('destroy');
+    Route::get('/{policy}/renew',         [InsurancePolicyController::class, 'renewForm'])->middleware('fleet.operations')->name('renew.form');
+    Route::post('/{policy}/renew',        [InsurancePolicyController::class, 'renew'])->middleware('fleet.operations')->name('renew');
+});
