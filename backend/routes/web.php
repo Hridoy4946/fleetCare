@@ -14,6 +14,7 @@ use App\Http\Controllers\SparePartController;
 use App\Http\Controllers\TireController;
 use App\Http\Controllers\MaintenanceAlertController;
 use App\Http\Controllers\ClientBookingController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InsurancePolicyController;
 use Illuminate\Support\Facades\Route;
 
@@ -190,6 +191,15 @@ Route::middleware(['auth', 'fleet.operations'])->group(function () {
 });
 
 Route::get('/parts', fn () => redirect()->route('inventory.index'))->middleware(['auth', 'fleet.operations'])->name('parts.index');
+
+// ===========================================================================
+// Feature 19 — Bulk Asset & Fleet Data Import Processor
+// ===========================================================================
+Route::middleware(['auth', 'fleet.operations'])->prefix('imports')->name('imports.')->group(function () {
+    Route::get('/',          [ImportController::class, 'index'])->name('index');
+    Route::post('/',         [ImportController::class, 'store'])->name('store');
+    Route::get('/template',  [ImportController::class, 'template'])->withoutMiddleware('fleet.operations')->name('template');
+});
 
 // ===========================================================================
 // Feature 15 — Insurance Policy & Expiry Notification Pipeline
