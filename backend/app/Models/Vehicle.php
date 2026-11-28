@@ -166,6 +166,11 @@ class Vehicle extends Model
         return $this->hasMany(FuelLog::class, 'vehicle_id');
     }
 
+    public function insurancePolicies(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(InsurancePolicy::class, 'vehicle_id');
+    }
+
     // -----------------------------------------------------------------------
     // Lifecycle Management (Feature 1 Requirement)
     // -----------------------------------------------------------------------
