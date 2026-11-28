@@ -42,7 +42,7 @@ class InsurancePolicyController extends Controller
         $policies  = $query->paginate(20)->withQueryString();
         $vehicles  = Vehicle::where('lifecycle_state', '!=', Vehicle::LIFECYCLE_RETIRED)
                             ->orderBy('plate_number')->get(['_id', 'plate_number']);
-        $types     = InsurancePolicy::TYPES;
+        $types     = InsurancePolicy::POLICY_TYPES;
         $statuses  = InsurancePolicy::STATUSES;
 
         return view('insurance.index', compact('policies', 'vehicles', 'types', 'statuses'));
@@ -55,7 +55,7 @@ class InsurancePolicyController extends Controller
     {
         $vehicles = Vehicle::where('lifecycle_state', '!=', Vehicle::LIFECYCLE_RETIRED)
                            ->orderBy('plate_number')->get(['_id', 'plate_number']);
-        $types    = InsurancePolicy::TYPES;
+        $types    = InsurancePolicy::POLICY_TYPES;
         $statuses = InsurancePolicy::STATUSES;
 
         return view('insurance.create', compact('vehicles', 'types', 'statuses'));
@@ -68,7 +68,7 @@ class InsurancePolicyController extends Controller
     {
         $data = $request->validate([
             'vehicle_id'       => 'required|string',
-            'policy_type'      => 'required|in:'.implode(',', InsurancePolicy::TYPES),
+            'policy_type'      => 'required|in:'.implode(',', InsurancePolicy::POLICY_TYPES),
             'policy_number'    => 'nullable|string|max:100',
             'provider'         => 'nullable|string|max:200',
             'issue_date'       => 'nullable|date_format:Y-m-d',
@@ -121,7 +121,7 @@ class InsurancePolicyController extends Controller
     {
         $vehicles = Vehicle::where('lifecycle_state', '!=', Vehicle::LIFECYCLE_RETIRED)
                            ->orderBy('plate_number')->get(['_id', 'plate_number']);
-        $types    = InsurancePolicy::TYPES;
+        $types    = InsurancePolicy::POLICY_TYPES;
         $statuses = InsurancePolicy::STATUSES;
 
         return view('insurance.edit', compact('policy', 'vehicles', 'types', 'statuses'));

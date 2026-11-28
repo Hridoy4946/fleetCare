@@ -64,16 +64,18 @@ Route::middleware(['auth'])->group(function () {
     // Feature 1: Fleet Vehicle Lifecycle & Registration Management
     //   PATCH /vehicles/{v}/state  → transitionState  vehicles.state
     // -----------------------------------------------------------------------
-    Route::patch('/vehicles/{vehicle}/state', [VehicleController::class, 'transitionState'])->name('vehicles.state');
-    Route::resource('vehicles', VehicleController::class);
+    Route::middleware('fleet.operations')->group(function () {
+        Route::patch('/vehicles/{vehicle}/state', [VehicleController::class, 'transitionState'])->name('vehicles.state');
+        Route::resource('vehicles', VehicleController::class);
 
-    // -----------------------------------------------------------------------
-    // 2B. DRIVERS — Feature 2: Driver License & Compliance Document Vault
-    // -----------------------------------------------------------------------
-    Route::post('/drivers/{driver}/documents', [DriverDocumentController::class, 'store'])->name('drivers.documents.store');
-    Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download');
-    Route::delete('/drivers/{driver}/documents/{document}', [DriverDocumentController::class, 'destroy'])->name('drivers.documents.destroy');
-    Route::resource('drivers', DriverController::class);
+        // -----------------------------------------------------------------------
+        // 2B. DRIVERS — Feature 2: Driver License & Compliance Document Vault
+        // -----------------------------------------------------------------------
+        Route::post('/drivers/{driver}/documents', [DriverDocumentController::class, 'store'])->name('drivers.documents.store');
+        Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download');
+        Route::delete('/drivers/{driver}/documents/{document}', [DriverDocumentController::class, 'destroy'])->name('drivers.documents.destroy');
+        Route::resource('drivers', DriverController::class);
+    });
 
     // Feature 6 — authenticated internal client booking portal and manager review queue
     Route::get('/bookings', [ClientBookingController::class, 'index'])->name('bookings.index');
