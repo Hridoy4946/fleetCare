@@ -139,9 +139,10 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // -----------------------------------------------------------------------
-    // 2G. AUDIT LOGS (read-only; restricted by Gate in controller)
+    // 2G. AUDIT LOGS (read-only + export; restricted by AuditLogger in controller)
     // -----------------------------------------------------------------------
     Route::get('/audit-logs',             [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('/audit-logs/export',      [AuditLogController::class, 'export'])->name('audit-logs.export');
     Route::get('/audit-logs/{auditLog}',  [AuditLogController::class, 'show'])->name('audit-logs.show');
 
 });
