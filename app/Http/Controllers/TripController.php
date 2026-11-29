@@ -4,15 +4,25 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\ClientBooking;
-use App\Models\User;
-use App\Services\ClientBookingService;
 use App\Models\Driver;
 use App\Models\Trip;
+use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\AuditLogger;
+use App\Services\ClientBookingService;
 use App\Services\DispatchService;
+use App\Services\DriverScheduleService;
+use App\Services\Exceptions\DispatchBlocked;
+use App\Services\TelematicsFeedService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
 
 /**
  * TripController
@@ -53,32 +63,38 @@ class TripController extends Controller
     {
         $role = auth()->user()?->role;
         abort_unless(in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN, User::ROLE_FINANCE, User::ROLE_DRIVER], true), 403);
-        $query = Trip::with(['vehicle', 'driver']);
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(Trip::STATUSES)],
+            'vehicle_id' => ['nullable', 'string'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('from'), 'after_or_equal:from')],
+        ]);
+
+        $query = Trip::with(['vehicle', 'driver.user']);
         if ($role === User::ROLE_DRIVER) {
             $driverId = auth()->user()->driverProfile?->getKey();
-            $query->where('driver_id', $driverId ? (string)$driverId : '__unassigned__');
+            $query->where('driver_id', $driverId ? (string) $driverId : '__unassigned__');
         }
 
-        if ($status = $request->input('status')) {
+        if ($status = $filters['status'] ?? null) {
             $query->where('status', $status);
         }
-
-        if ($vehicleId = $request->input('vehicle_id')) {
+        if ($vehicleId = $filters['vehicle_id'] ?? null) {
             $query->where('vehicle_id', $vehicleId);
         }
-
-        if ($from = $request->input('from')) {
-            $query->where('scheduled_time', '>=', $from);
+        if ($from = $filters['from'] ?? null) {
+            $query->where('scheduled_time', '>=', Carbon::parse($from)->startOfDay());
+        }
+        if ($to = $filters['to'] ?? null) {
+            $query->where('scheduled_time', '<', Carbon::parse($to)->addDay()->startOfDay());
         }
 
-        if ($to = $request->input('to')) {
-            $query->where('scheduled_time', '<=', $to . ' 23:59:59');
-        }
-
-        $trips    = $query->orderByDesc('scheduled_time')->paginate(20)->withQueryString();
+        $trips = $query->orderByDesc('scheduled_time')->paginate(20)->withQueryString();
         $statuses = Trip::STATUSES;
 
-        return view('trips.index', compact('trips', 'statuses'));
+        $isManager = $role === User::ROLE_FLEET_MANAGER;
+
+        return view('trips.index', compact('trips', 'statuses', 'isManager'));
     }
 
     // -----------------------------------------------------------------------
@@ -98,7 +114,7 @@ class TripController extends Controller
             abort_unless($booking->status === ClientBooking::STATUS_APPROVED && ! $booking->trip_id, 409, 'Booking is not awaiting assignment.');
         }
         $vehicles = Vehicle::active()->orderBy('plate_number')->get();
-        $drivers  = Driver::active()->orderBy('created_at')->get();
+        $drivers  = Driver::active()->with('user')->orderBy('last_name')->get();
 
         return view('trips.dispatch', compact('vehicles', 'drivers', 'booking'));
     }
@@ -114,6 +130,7 @@ class TripController extends Controller
     public function storeDispatch(Request $request): RedirectResponse
     {
         $this->authorizeManager();
+<<<<<<< Updated upstream:app/Http/Controllers/TripController.php
         $validated = $request->validate([
             'client_booking_id' => 'nullable|string',
             'vehicle_id'     => 'required|string',
@@ -132,21 +149,57 @@ class TripController extends Controller
             return back()
                 ->withInput()
                 ->withErrors(['dispatch' => $this->dispatchService->getErrors()]);
+=======
+        $bookingId = $request->validate(['client_booking_id' => 'nullable|string'])['client_booking_id'] ?? null;
+        $booking = $bookingId ? ClientBooking::findOrFail($bookingId) : null;
+        if ($booking) {
+            $request->merge([
+                'purpose' => $booking->purpose,
+                'route_details' => [
+                    'origin' => $booking->pickup_location,
+                    'destination' => $booking->dropoff_location,
+                    'distance_km' => $request->input('route_details.distance_km'),
+                ],
+            ]);
+>>>>>>> Stashed changes:backend/app/Http/Controllers/TripController.php
         }
 
+        $validated = $request->validate([
+            'vehicle_id' => 'required|string',
+            'driver_id' => 'required|string',
+            'scheduled_time' => 'required|date|after:now',
+            'scheduled_end_time' => 'required|date|after:scheduled_time',
+            'purpose' => 'required|string|max:300',
+            'route_details' => 'required|array:origin,destination,distance_km',
+            'route_details.origin' => 'required|string|max:200',
+            'route_details.destination' => 'required|string|max:200',
+            'route_details.distance_km' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
         try {
-            if (! empty($validated['client_booking_id'])) {
-                $booking = ClientBooking::findOrFail($validated['client_booking_id']);
-                $trip = $this->bookingService->dispatchApprovedBooking($booking, $validated);
+            if ($booking) {
+                $this->bookingService->dispatchApprovedBooking($booking, $validated);
+
                 return redirect()->route('bookings.show', $booking)->with('success', 'Client booking dispatched successfully.');
             }
-            $trip = $this->dispatchService->dispatch(
+            $trip = $this->dispatchService->dispatch($validated['vehicle_id'], $validated['driver_id'], $validated);
+        } catch (DispatchBlocked $e) {
+            app(AuditLogger::class)->logDispatchBlocked(
                 vehicleId: $validated['vehicle_id'],
-                driverId:  $validated['driver_id'],
-                tripData:  $validated
+                driverId: $validated['driver_id'],
+                errors: $e->reasons,
+                actor: auth()->user(),
             );
-        } catch (\RuntimeException $e) {
-            return back()->withInput()->with('error', $e->getMessage());
+
+            return back()->withInput()->withErrors(['dispatch' => $e->reasons]);
+        } catch (RuntimeException $e) {
+            // Feature 6 reports stale bookings and invalid departure windows as domain errors.
+            if (! $booking || $e::class !== RuntimeException::class) {
+                throw $e;
+            }
+
+            return back()->withInput()->withErrors(['dispatch' => $e->getMessage()]);
         }
 
         return redirect()->route('trips.show', $trip)
@@ -164,7 +217,44 @@ class TripController extends Controller
     public function show(Trip $trip): View
     {
         $this->authorizeTripView($trip);
-        return view('trips.show', compact('trip'));
+        $canSimulateGps = auth()->user()->role === User::ROLE_FLEET_MANAGER
+            && config('fleetcare.telematics_simulator');
+
+        return view('trips.show', compact('trip', 'canSimulateGps'));
+    }
+
+    public function telematics(Trip $trip, TelematicsFeedService $feed): JsonResponse
+    {
+        $this->authorizeTripView($trip);
+
+        return $this->telematicsResponse($trip, $feed);
+    }
+
+    public function simulateTelematics(Request $request, Trip $trip, TelematicsFeedService $feed): JsonResponse
+    {
+        $this->authorizeManager();
+        abort_unless(config('fleetcare.telematics_simulator'), 403);
+        abort_unless($trip->status === Trip::STATUS_IN_PROGRESS, 409, 'Start the trip before sending demo readings.');
+
+        $data = $request->validate([
+            'step' => 'required|integer|min:0|max:'.TelematicsFeedService::DEMO_MAX_STEP,
+        ]);
+        $origin = $feed->simulate($trip, (int) $data['step']);
+
+        return $this->telematicsResponse($trip, $feed, $origin);
+    }
+
+    private function telematicsResponse(Trip $trip, TelematicsFeedService $feed, ?array $demoOrigin = null): JsonResponse
+    {
+        $recent = $feed->recentForTrip($trip)->map->toFeedPayload();
+
+        return response()->json([
+            'trip_status' => $trip->status,
+            'latest' => $recent->first(),
+            'recent' => $recent,
+            'safety' => $feed->safetyForTrip($trip),
+            'demo_origin' => $demoOrigin,
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     // -----------------------------------------------------------------------
@@ -192,51 +282,69 @@ class TripController extends Controller
             'cancellation_reason'  => 'nullable|string|max:500',
         ]);
 
-        if ($trip->client_booking_id) {
-            $allowed = [
+        if ($validated['status'] === Trip::STATUS_CANCELLED) {
+            abort_unless(auth()->user()->role === User::ROLE_FLEET_MANAGER, 403, 'Only a Fleet Manager can cancel a trip.');
+        }
+
+        if (isset($validated['cost_components'])) {
+            $costs = $validated['cost_components'];
+            $validated['cost_components']['total'] =
+                ($costs['fuel_cost'] ?? 0) + ($costs['toll_cost'] ?? 0) + ($costs['misc_cost'] ?? 0);
+        }
+
+        $status = DB::connection('mongodb')->transaction(function () use ($trip, $validated) {
+            // Lock in the same order used by dispatch, then recheck the saved status.
+            Vehicle::whereKey($trip->vehicle_id)->increment('dispatch_revision');
+            $schedules = app(DriverScheduleService::class);
+            $schedules->lockDriver($trip->driver_id);
+            $current = Trip::findOrFail($trip->getKey());
+            $next = $validated['status'];
+
+            $allowed = match ($current->status) {
                 Trip::STATUS_SCHEDULED => [Trip::STATUS_IN_PROGRESS, Trip::STATUS_CANCELLED],
                 Trip::STATUS_IN_PROGRESS => [Trip::STATUS_COMPLETED, Trip::STATUS_CANCELLED],
-                Trip::STATUS_COMPLETED => [],
-                Trip::STATUS_CANCELLED => [],
-            ];
-            if (! in_array($validated['status'], $allowed[$trip->status] ?? [], true)) {
-                return back()->withErrors(['status' => 'Invalid delivery status transition.']);
+                default => [],
+            };
+            if (! in_array($next, $allowed, true)) {
+                throw ValidationException::withMessages(['status' => 'Invalid trip status transition.']);
             }
-        }
-        if (auth()->user()->role === User::ROLE_DRIVER && $validated['status'] === Trip::STATUS_CANCELLED) {
-            abort(403, 'Only a Fleet Manager can cancel a trip.');
-        }
 
-        $before = $trip->only([
-            'status', 'actual_start_time', 'actual_end_time',
-            'start_odometer_km', 'end_odometer_km',
-        ]);
+            if ($next === Trip::STATUS_IN_PROGRESS) {
+                $driverBusy = Trip::where('driver_id', $current->driver_id)->where('status', Trip::STATUS_IN_PROGRESS)->exists();
+                $vehicleBusy = Trip::where('vehicle_id', $current->vehicle_id)->where('status', Trip::STATUS_IN_PROGRESS)->exists();
+                if ($driverBusy || $vehicleBusy) {
+                    throw ValidationException::withMessages(['status' => 'The assigned driver or vehicle is still on another trip.']);
+                }
+                $begin = Carbon::parse($validated['actual_start_time'] ?? now());
+                $end = $current->scheduled_end_time && $current->scheduled_end_time->gt($begin)
+                    ? $current->scheduled_end_time
+                    : $begin->copy()->addMinute();
+                $issues = $schedules->conflicts($current->driver_id, $begin, $end, true, (string) $current->getKey());
+                if ($issues) {
+                    throw ValidationException::withMessages(['status' => $issues]);
+                }
+                $validated['actual_start_time'] = $begin;
+            }
+            if ($next === Trip::STATUS_COMPLETED) {
+                $validated['actual_end_time'] ??= now();
+                if ($current->actual_start_time && Carbon::parse($validated['actual_end_time'])->lt($current->actual_start_time)) {
+                    throw ValidationException::withMessages(['actual_end_time' => 'Actual arrival must be after departure.']);
+                }
+                if (isset($validated['end_odometer_km'])) {
+                    Vehicle::whereKey($current->vehicle_id)->update(['odometer_km' => $validated['end_odometer_km']]);
+                }
+            }
 
-        // Compute total cost
-        if (isset($validated['cost_components'])) {
-            $c = $validated['cost_components'];
-            $validated['cost_components']['total'] =
-                ($c['fuel_cost'] ?? 0) + ($c['toll_cost'] ?? 0) + ($c['misc_cost'] ?? 0);
-        }
+            $fields = ['status', 'actual_start_time', 'actual_end_time', 'start_odometer_km', 'end_odometer_km'];
+            $before = $current->only($fields);
+            $current->update($validated);
+            $this->bookingService->recordTripProgress($current);
+            AuditLog::record('trip.status_updated', 'Trip', (string) $current->getKey(), $before, $current->only($fields));
 
-        // If completing trip — update vehicle odometer
-        if ($validated['status'] === Trip::STATUS_COMPLETED && isset($validated['end_odometer_km'])) {
-            Vehicle::where('_id', $trip->vehicle_id)
-                ->update(['odometer_km' => $validated['end_odometer_km']]);
-        }
+            return $current->status;
+        }, attempts: 3);
 
-        $trip->update($validated);
-        $this->bookingService->recordTripProgress($trip);
-
-        AuditLog::record(
-            action:   'trip.status_updated',
-            entity:   'Trip',
-            entityId: (string) $trip->getKey(),
-            before:   $before,
-            after:    $trip->fresh()->only(['status', 'actual_start_time', 'actual_end_time'])
-        );
-
-        return back()->with('success', "Trip status updated to [{$trip->status}].");
+        return back()->with('success', "Trip status updated to [{$status}].");
     }
 
     // -----------------------------------------------------------------------
@@ -250,28 +358,30 @@ class TripController extends Controller
     public function cancel(Request $request, Trip $trip): RedirectResponse
     {
         $this->authorizeManager();
-        if (in_array($trip->status, [Trip::STATUS_IN_PROGRESS, Trip::STATUS_COMPLETED, Trip::STATUS_CANCELLED], true)) {
-            return back()->with('error', 'Cannot cancel a trip that is already in progress.');
-        }
+        $validated = $request->validate(['cancellation_reason' => 'required|string|max:500']);
 
-        $validated = $request->validate([
-            'cancellation_reason' => 'required|string|max:500',
-        ]);
+        DB::connection('mongodb')->transaction(function () use ($trip, $validated): void {
+            Vehicle::whereKey($trip->vehicle_id)->increment('dispatch_revision');
+            app(DriverScheduleService::class)->lockDriver($trip->driver_id);
+            $current = Trip::findOrFail($trip->getKey());
+            if ($current->status !== Trip::STATUS_SCHEDULED) {
+                throw ValidationException::withMessages(['status' => 'Only a scheduled trip can be cancelled here.']);
+            }
 
-        $before = $trip->only(['status']);
-        $trip->update([
-            'status'               => Trip::STATUS_CANCELLED,
-            'cancellation_reason'  => $validated['cancellation_reason'],
-        ]);
-        $this->bookingService->recordTripProgress($trip);
+            $current->update([
+                'status' => Trip::STATUS_CANCELLED,
+                'cancellation_reason' => $validated['cancellation_reason'],
+            ]);
+            $this->bookingService->recordTripProgress($current);
 
-        AuditLog::record(
-            action:   'trip.cancelled',
-            entity:   'Trip',
-            entityId: (string) $trip->getKey(),
-            before:   $before,
-            after:    ['status' => Trip::STATUS_CANCELLED, 'reason' => $validated['cancellation_reason']]
-        );
+            AuditLog::record(
+                'trip.cancelled',
+                'Trip',
+                (string) $current->getKey(),
+                ['status' => Trip::STATUS_SCHEDULED],
+                ['status' => Trip::STATUS_CANCELLED, 'reason' => $validated['cancellation_reason']],
+            );
+        }, attempts: 3);
 
         return redirect()->route('trips.index')->with('success', 'Trip cancelled.');
     }

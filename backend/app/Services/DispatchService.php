@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Services\Exceptions\DispatchBlocked;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\Vehicle;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * DispatchService
@@ -76,8 +78,13 @@ class DispatchService
             return false;
         }
 
+<<<<<<< Updated upstream
         if ($driver->status !== Driver::STATUS_ACTIVE) {
             $this->errors[] = "Driver status is [{$driver->status}] — must be Active.";
+=======
+        foreach ($driver->getComplianceIssues() as $complianceIssue) {
+            $this->errors[] = 'Dispatch Blocked: ' . $complianceIssue;
+>>>>>>> Stashed changes
         }
 
         // 6. License Expiry
@@ -102,6 +109,7 @@ class DispatchService
         return empty($this->errors);
     }
 
+<<<<<<< Updated upstream
     /**
      * Dispatch the trip if validation passes.
      */
@@ -129,8 +137,46 @@ class DispatchService
                 after:    $trip->toArray()
             );
         }
+=======
+    /** Create the trip and its audit entry in the same MongoDB transaction. */
+    public function dispatch(string $vehicleId, string $driverId, array $tripData): Trip
+    {
+        $connection = DB::connection('mongodb');
+        $assign = function () use ($vehicleId, $driverId, $tripData): Trip {
+            // Write to the shared resource documents before checking availability.
+            // Concurrent assignments touching the same vehicle or driver conflict.
+            Vehicle::whereKey($vehicleId)->increment('dispatch_revision');
+            $schedules = app(DriverScheduleService::class);
+            $schedules->lockDriver($driverId);
 
-        return $trip;
+            if (! $this->canDispatch($vehicleId, $driverId)) {
+                throw new DispatchBlocked($this->errors);
+            }
+            $departure = Carbon::parse($tripData['scheduled_time']);
+            $arrival = Carbon::parse($tripData['scheduled_end_time']);
+            if ($departure->lte(now()) || $arrival->lte($departure)) {
+                throw new DispatchBlocked(['Select a future departure and an arrival after departure.']);
+            }
+            $issues = $schedules->conflicts($driverId, $departure, $arrival, true);
+            if ($issues) {
+                throw new DispatchBlocked($issues);
+            }
+
+            $trip = Trip::create(array_merge($tripData, [
+                'vehicle_id' => $vehicleId,
+                'driver_id' => $driverId,
+                'status' => Trip::STATUS_SCHEDULED,
+                'authorized_by' => auth()->id(),
+            ]));
+
+            AuditLog::record('trip.dispatched', 'Trip', (string) $trip->getKey(), null, $trip->toArray());
+>>>>>>> Stashed changes
+
+            return $trip;
+        };
+
+        // A client booking already wraps its claim, trip, and tracking in a transaction.
+        return $connection->getSession()?->isInTransaction() ? $assign() : $connection->transaction($assign, attempts: 3);
     }
 
     public function getErrors(): array
