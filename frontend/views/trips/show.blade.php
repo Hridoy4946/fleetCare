@@ -7,19 +7,30 @@
     <a href="{{ route('trips.index') }}" class="text-sm font-semibold text-blue-700 hover:underline">← All trips</a>
     <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div><h2 class="text-xl font-semibold text-slate-900">{{ $trip->route_details['origin'] ?? 'Origin' }} → {{ $trip->route_details['destination'] ?? 'Destination' }}</h2><p class="text-sm text-slate-500">Scheduled departure: {{ $trip->scheduled_time?->format('d M Y, H:i') }}</p></div>
+            <div><h2 class="text-xl font-semibold text-slate-900">{{ $trip->route_details['origin'] ?? 'Origin' }} → {{ $trip->route_details['destination'] ?? 'Destination' }}</h2><p class="text-sm text-slate-500">Scheduled departure: {{ $trip->scheduled_time?->format('d M Y, H:i') }}</p>
+                @if($trip->scheduled_end_time)
+                    <p class="text-sm text-slate-500">Planned arrival: {{ $trip->scheduled_end_time->format('d M Y, H:i') }}</p>
+                @endif
+            </div>
             <span class="rounded-full bg-blue-100 px-4 py-1.5 text-sm font-semibold text-blue-800">{{ $trip->status }}</span>
         </div>
         <dl class="grid grid-cols-1 gap-5 text-sm sm:grid-cols-2">
             <div><dt class="text-slate-500">Vehicle</dt><dd class="mt-1 font-semibold">{{ $trip->vehicle?->plate_number ?? 'N/A' }}</dd></div>
-            <div><dt class="text-slate-500">Driver</dt><dd class="mt-1 font-semibold">{{ $trip->driver?->user?->name ?? 'N/A' }}</dd></div>
+            <div><dt class="text-slate-500">Driver</dt><dd class="mt-1 font-semibold">{{ $trip->driver?->full_name ?: ($trip->driver?->user?->name ?? 'N/A') }}</dd></div>
             <div><dt class="text-slate-500">Purpose</dt><dd class="mt-1">{{ $trip->purpose }}</dd></div>
+            @if(isset($trip->route_details['distance_km']))
+            <div><dt class="text-slate-500">Estimated distance</dt><dd class="mt-1 font-semibold">{{ $trip->route_details['distance_km'] }} km</dd></div>
+            @endif
+            @if($trip->notes)
+            <div class="sm:col-span-2"><dt class="text-slate-500">Route notes</dt><dd class="mt-1 whitespace-pre-wrap">{{ $trip->notes }}</dd></div>
+            @endif
             <div><dt class="text-slate-500">Trip cost</dt><dd class="mt-1">৳ {{ number_format($trip->totalCost(), 2) }}</dd></div>
         </dl>
         @if($trip->client_booking_id && auth()->user()->role === 'fleet_manager')
         <a href="{{ route('bookings.show', $trip->client_booking_id) }}" class="mt-5 inline-block text-sm font-semibold text-blue-700 hover:underline">Open related client booking →</a>
         @endif
     </div>
+    @include('trips.telematics')
     @if(in_array(auth()->user()->role, ['fleet_manager', 'driver']) && in_array($trip->status, ['Scheduled', 'In Progress']))
     <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h3 class="mb-3 font-semibold text-slate-900">Update trip progress</h3>

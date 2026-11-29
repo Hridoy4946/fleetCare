@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Services\Exceptions\DispatchBlocked;
 use App\Models\Driver;
 use App\Models\Trip;
 use App\Models\Vehicle;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * DispatchService
@@ -107,10 +109,8 @@ class DispatchService
             return false;
         }
 
-        if (! $driver->isEligibleForDispatch()) {
-            foreach ($driver->getComplianceIssues() as $complianceIssue) {
-                $this->errors[] = "Dispatch Blocked: " . $complianceIssue;
-            }
+        foreach ($driver->getComplianceIssues() as $complianceIssue) {
+            $this->errors[] = 'Dispatch Blocked: ' . $complianceIssue;
         }
 
         // --- Rule 8: Driver must not be on another active trip ------------
@@ -125,48 +125,44 @@ class DispatchService
         return empty($this->errors);
     }
 
-    /**
-     * Execute a confirmed dispatch: creates the Trip record, updates the
-     * vehicle lifecycle state, and writes an audit log entry.
-     *
-     * @param  string  $vehicleId
-     * @param  string  $driverId
-     * @param  array   $tripData   Validated data from the dispatch form
-     * @return Trip                The newly created Trip document
-     *
-     * @throws \RuntimeException   When dispatch eligibility rules are not met
-     */
+    /** Create the trip and its audit entry in the same MongoDB transaction. */
     public function dispatch(string $vehicleId, string $driverId, array $tripData): Trip
     {
-        if (! $this->canDispatch($vehicleId, $driverId)) {
-            throw new \RuntimeException(
-                'Dispatch not allowed: ' . implode(' | ', $this->errors)
-            );
-        }
+        $connection = DB::connection('mongodb');
+        $assign = function () use ($vehicleId, $driverId, $tripData): Trip {
+            // Write to the shared resource documents before checking availability.
+            // Concurrent assignments touching the same vehicle or driver conflict.
+            Vehicle::whereKey($vehicleId)->increment('dispatch_revision');
+            $schedules = app(DriverScheduleService::class);
+            $schedules->lockDriver($driverId);
 
-        // Create the Trip document
-        $trip = Trip::create(array_merge($tripData, [
-            'vehicle_id'     => $vehicleId,
-            'driver_id'      => $driverId,
-            'status'         => Trip::STATUS_SCHEDULED,
-            'authorized_by'  => auth()->id(),
-        ]));
+            if (! $this->canDispatch($vehicleId, $driverId)) {
+                throw new DispatchBlocked($this->errors);
+            }
+            $departure = Carbon::parse($tripData['scheduled_time']);
+            $arrival = Carbon::parse($tripData['scheduled_end_time']);
+            if ($departure->lte(now()) || $arrival->lte($departure)) {
+                throw new DispatchBlocked(['Select a future departure and an arrival after departure.']);
+            }
+            $issues = $schedules->conflicts($driverId, $departure, $arrival, true);
+            if ($issues) {
+                throw new DispatchBlocked($issues);
+            }
 
-        // Update vehicle lifecycle to reflect outbound status
-        Vehicle::where('_id', $vehicleId)->update([
-            'lifecycle_state' => Vehicle::LIFECYCLE_ACTIVE, // remains Active; trip tracks state
-        ]);
+            $trip = Trip::create(array_merge($tripData, [
+                'vehicle_id' => $vehicleId,
+                'driver_id' => $driverId,
+                'status' => Trip::STATUS_SCHEDULED,
+                'authorized_by' => auth()->id(),
+            ]));
 
-        // Persist audit trail
-        AuditLog::record(
-            action:   'trip.dispatched',
-            entity:   'Trip',
-            entityId: (string) $trip->getKey(),
-            before:   null,
-            after:    $trip->toArray()
-        );
+            AuditLog::record('trip.dispatched', 'Trip', (string) $trip->getKey(), null, $trip->toArray());
 
-        return $trip;
+            return $trip;
+        };
+
+        // A client booking already wraps its claim, trip, and tracking in a transaction.
+        return $connection->getSession()?->isInTransaction() ? $assign() : $connection->transaction($assign, attempts: 3);
     }
 
     /**

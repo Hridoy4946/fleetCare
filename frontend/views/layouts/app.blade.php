@@ -115,15 +115,14 @@
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Operations</p>
 
             @if(auth()->user()?->role === 'fleet_manager')
-            <x-nav-link href="{{ route('trips.dispatch') }}" :active="request()->routeIs('trips.dispatch')">
+            <x-nav-link href="{{ route('trips.index') }}" :active="request()->routeIs('trips.*')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                           d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
                 </svg>
-                Trip Dispatch
+                Dispatch Dashboard
             </x-nav-link>
-            @endif
-
+            @else
             <x-nav-link href="{{ route('trips.index') }}" :active="request()->routeIs('trips.index')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -131,6 +130,16 @@
                 </svg>
                 Trip History
             </x-nav-link>
+            @endif
+
+            @if(in_array(auth()->user()?->role, ['fleet_manager', 'driver'], true))
+            <x-nav-link href="{{ route('driver-shifts.index') }}" :active="request()->routeIs('driver-shifts.*')">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0Z"/>
+                </svg>
+                Driver Shifts
+            </x-nav-link>
+            @endif
 
             <x-nav-link href="{{ route('fuel-logs.index') }}" :active="request()->routeIs('fuel-logs.*', 'fleet.fuel-logs.*')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
