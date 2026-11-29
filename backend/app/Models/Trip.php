@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property string        $driver_id
  * @property string        $status          Scheduled | In Progress | Completed | Cancelled
  * @property array         $route_details   { origin, destination, waypoints[], distance_km }
+ * @property \Carbon\Carbon $scheduled_end_time
  * @property \Carbon\Carbon $scheduled_time
  * @property \Carbon\Carbon $actual_start_time
  * @property \Carbon\Carbon $actual_end_time
@@ -55,6 +56,7 @@ class Trip extends Model
         'status',
         'route_details',
         'scheduled_time',
+        'scheduled_end_time',
         'actual_start_time',
         'actual_end_time',
         'start_odometer_km',
@@ -69,6 +71,7 @@ class Trip extends Model
 
     protected $casts = [
         'scheduled_time'    => 'datetime',
+        'scheduled_end_time' => 'datetime',
         'actual_start_time' => 'datetime',
         'actual_end_time'   => 'datetime',
         'start_odometer_km' => 'float',

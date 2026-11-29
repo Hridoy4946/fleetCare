@@ -5,6 +5,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DriverDocumentController;
+use App\Http\Controllers\DriverShiftController;
 use App\Http\Controllers\FuelLogController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\TripController;
@@ -96,6 +97,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/trips/dispatch',     [TripController::class, 'dispatchForm'])->name('trips.dispatch');
     Route::post('/trips/dispatch',    [TripController::class, 'storeDispatch'])->name('trips.store-dispatch');
     Route::get('/trips/{trip}',       [TripController::class, 'show'])->name('trips.show');
+    Route::get('/trips/{trip}/telematics', [TripController::class, 'telematics'])->name('trips.telematics');
+    Route::post('/trips/{trip}/telematics/simulate', [TripController::class, 'simulateTelematics'])
+        ->name('trips.telematics.simulate');
+
+    Route::get('/driver-shifts', [DriverShiftController::class, 'index'])->name('driver-shifts.index');
+    Route::post('/driver-shifts', [DriverShiftController::class, 'store'])->name('driver-shifts.store');
+    Route::patch('/driver-shifts/{shift}/attendance', [DriverShiftController::class, 'attendance'])->name('driver-shifts.attendance');
+    Route::patch('/driver-shifts/{shift}/cancel', [DriverShiftController::class, 'cancel'])->name('driver-shifts.cancel');
 
     // Status mutation
     Route::patch('/trips/{trip}/status', [TripController::class, 'updateStatus'])->name('trips.update-status');
