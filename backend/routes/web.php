@@ -158,6 +158,12 @@ Route::middleware(['auth'])->group(function () {
 
 });
 
+
+// Feature 14: authorized waybill PDF downloads.
+Route::middleware('auth')->group(function () {
+    Route::get('/trips/{trip}/waybill', [\App\Http\Controllers\WaybillController::class, 'download'])->name('trips.waybill.download');
+});
+
 // Member 4 (Motiur): Features 7, 8, 13, 16, 17 live in routes/motiur.php
 if (file_exists(__DIR__.'/motiur.php')) require __DIR__.'/motiur.php';
 

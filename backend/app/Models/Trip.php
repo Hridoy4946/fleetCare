@@ -65,6 +65,7 @@ class Trip extends Model
         'purpose',
         'authorized_by',
         'telematics_log',
+        'waybill',
         'cancellation_reason',
         'notes',
     ];
@@ -79,6 +80,7 @@ class Trip extends Model
         'route_details'     => 'array',
         'cost_components'   => 'array',
         'telematics_log'    => 'array',
+        'waybill'           => 'array',
         'deleted_at'        => 'datetime',
     ];
 

@@ -129,7 +129,7 @@ class DispatchService
     public function dispatch(string $vehicleId, string $driverId, array $tripData): Trip
     {
         $connection = DB::connection('mongodb');
-        $assign = function () use ($vehicleId, $driverId, $tripData): Trip {
+        $assign = function () use ($vehicleId, $driverId, $tripData, $connection): Trip {
             // Write to the shared resource documents before checking availability.
             // Concurrent assignments touching the same vehicle or driver conflict.
             Vehicle::whereKey($vehicleId)->increment('dispatch_revision');
@@ -155,6 +155,20 @@ class DispatchService
                 'status' => Trip::STATUS_SCHEDULED,
                 'authorized_by' => auth()->id(),
             ]));
+
+            $trip->forceFill(['waybill' => app(WaybillService::class)->snapshot($trip)])->save();
+            // Includes the outer client-booking transaction; no PDF for a rollback.
+            $tripId = (string) $trip->getKey();
+            $connection->afterCommit(static function () use ($tripId): void {
+                try {
+                    app(WaybillService::class)->generate(Trip::findOrFail($tripId));
+                } catch (\Throwable $error) {
+                    report($error); // A PDF failure must not undo a committed trip.
+                    if (app()->bound('request') && request()->hasSession()) {
+                        request()->session()->flash('warning', 'Trip dispatched, but the waybill PDF could not be generated.');
+                    }
+                }
+            });
 
             AuditLog::record('trip.dispatched', 'Trip', (string) $trip->getKey(), null, $trip->toArray());
 
