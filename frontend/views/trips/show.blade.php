@@ -30,7 +30,8 @@
         <a href="{{ route('bookings.show', $trip->client_booking_id) }}" class="mt-5 inline-block text-sm font-semibold text-blue-700 hover:underline">Open related client booking →</a>
         @endif
     </div>
-    @include('trips.telematics')
+    @include('trips.partials.waybill')
+    @includeWhen(auth()->user()?->role !== 'driver', 'trips.telematics')
 
     @if(in_array(auth()->user()->role, ['fleet_manager', 'driver']) && in_array($trip->status, ['Scheduled', 'In Progress']))
     <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
