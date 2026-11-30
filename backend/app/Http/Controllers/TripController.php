@@ -199,7 +199,9 @@ class TripController extends Controller
         $canSimulateGps = auth()->user()->role === User::ROLE_FLEET_MANAGER
             && config('fleetcare.telematics_simulator');
 
-        return view('trips.show', compact('trip', 'canSimulateGps'));
+        $waybillAvailable = app(\App\Services\WaybillService::class)->available($trip);
+
+        return view('trips.show', compact('trip', 'canSimulateGps', 'waybillAvailable'));
     }
 
     public function telematics(Trip $trip, TelematicsFeedService $feed): JsonResponse
