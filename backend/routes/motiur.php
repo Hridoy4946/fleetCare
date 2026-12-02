@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FuelLogController;
+use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\TollExpenseController;
 use Illuminate\Support\Facades\Route;
 
@@ -56,13 +57,21 @@ Route::middleware(['auth'])->prefix('fleet')->name('fleet.')->group(function () 
     });
 
     // -----------------------------------------------------------------------
-    // Feature 13 — Incident and accident reporting
+    // Feature 13 — Incident and accident reporting with photo proof
+    //   GET   /fleet/incidents                         fleet.incidents.index         (?status= &severity= &category= &vehicle_id=)
+    //   GET   /fleet/incidents/create                  fleet.incidents.create
+    //   POST  /fleet/incidents                         fleet.incidents.store
+    //   GET   /fleet/incidents/{incident}              fleet.incidents.show
+    //   PATCH /fleet/incidents/{incident}/status       fleet.incidents.update-status (managers only)
+    //   GET   /fleet/incidents/{incident}/photos/{i}   fleet.incidents.photo         (access-checked file stream)
     // -----------------------------------------------------------------------
-    Route::prefix('incidents')->name('incidents.')->group(function () {
-        Route::view('/', 'motiur.placeholder', [
-            'feature' => 13,
-            'module'  => 'Incident Reports',
-        ])->name('index');
+    Route::prefix('incidents')->name('incidents.')->controller(IncidentController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+        Route::get('/{incident}', 'show')->name('show');
+        Route::patch('/{incident}/status', 'updateStatus')->name('update-status');
+        Route::get('/{incident}/photos/{index}', 'photo')->whereNumber('index')->name('photo');
     });
 
     // -----------------------------------------------------------------------
