@@ -26,11 +26,11 @@
     {{-- Feature 11: maintenance threshold banner --}}
     @if(!empty($maintenanceDue))
     <div class="flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
-        <span><strong>Maintenance Overdue:</strong> This vehicle has reached its scheduled service threshold ({{ number_format($vehicle->next_service_km ?? 0) }} km). Please raise a work order.</span>
+        <span><strong>Maintenance Overdue:</strong> This vehicle has reached its scheduled service threshold ({{ implode(', ', $maintenanceMessages ?? []) }}). Please raise a work order.</span>
     </div>
     @elseif(!empty($approachingThreshold))
     <div class="flex items-start gap-3 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-        <span><strong>Service Approaching:</strong> This vehicle is nearing its next service at {{ number_format($vehicle->next_service_km ?? 0) }} km.</span>
+        <span><strong>Service Approaching:</strong> This vehicle is nearing its next service ({{ implode(', ', $maintenanceMessages ?? []) }}).</span>
     </div>
     @endif
 
