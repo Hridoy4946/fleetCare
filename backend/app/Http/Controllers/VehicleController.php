@@ -170,11 +170,13 @@ class VehicleController extends Controller
         $recentTrips    = $vehicle->trips()->orderByDesc('scheduled_time')->limit(5)->get();
         $openWorkOrders = $vehicle->workOrders()->whereIn('status', ['Approved', 'Assigned to Vendor', 'In Progress'])->get();
 
-        // Feature 11: mileage threshold status for the detail banner
-        $maintenanceDue       = $this->maintenanceService->checkMileageThreshold((string) $vehicle->getKey());
-        $approachingThreshold = $this->maintenanceService->isApproachingThreshold((string) $vehicle->getKey());
+        // Feature 11: mileage and date thresholds, the same rules dispatch uses
+        $maintenanceState     = $this->maintenanceService->evaluate($vehicle);
+        $maintenanceDue       = $maintenanceState['due'] || $maintenanceState['blocked'];
+        $approachingThreshold = $maintenanceState['warning'];
+        $maintenanceMessages  = array_slice($maintenanceState['messages'], 0, 1); // most severe reason first
 
-        return view('vehicles.show', compact('vehicle', 'recentTrips', 'openWorkOrders', 'maintenanceDue', 'approachingThreshold'));
+        return view('vehicles.show', compact('vehicle', 'recentTrips', 'openWorkOrders', 'maintenanceDue', 'approachingThreshold', 'maintenanceMessages'));
     }
 
     /**
