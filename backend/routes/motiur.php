@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\DriverScoreController;
 use App\Http\Controllers\FuelLogController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\TollExpenseController;
@@ -14,14 +16,11 @@ use Illuminate\Support\Facades\Route;
 | Feature 8  — Toll and road expense claims                  /fleet/toll-expenses
 | Feature 13 — Incident and accident reporting               /fleet/incidents
 | Feature 16 — Driver performance scorecards                 /fleet/driver-scores
-| Feature 17 — Fleet cost and performance analytics          /fleet/analytics
+| Feature 17 — Fleet cost-per-kilometre dashboard            /fleet/analytics
 |
 | routes/web.php loads this file with one guarded require. Every URL here
 | starts with /fleet and every route name starts with "fleet.", so nothing
 | collides with teammate routes such as fuel-logs.index or analytics.index.
-|
-| Each module has a placeholder index (Route::view, safe for route:cache).
-| Replace it with a controller action when the feature is built.
 |
 */
 
@@ -75,24 +74,28 @@ Route::middleware(['auth'])->prefix('fleet')->name('fleet.')->group(function () 
     });
 
     // -----------------------------------------------------------------------
-    // Feature 16 — Driver performance scorecards
-    // (managers see every driver; a driver sees only their own scorecard)
+    // Feature 16 — Driver safety and performance scorecards
+    //   GET  /fleet/driver-scores                 fleet.driver-scores.index        (?period=YYYY-MM; drivers are sent to their own card)
+    //   POST /fleet/driver-scores/recalculate     fleet.driver-scores.recalculate  (managers only; period, optional driver_id)
+    //   GET  /fleet/driver-scores/{driver}        fleet.driver-scores.show         (?period=YYYY-MM; managers or that driver)
+    // Role checks happen in the controller.
     // -----------------------------------------------------------------------
-    Route::prefix('driver-scores')->name('driver-scores.')->group(function () {
-        Route::view('/', 'motiur.placeholder', [
-            'feature' => 16,
-            'module'  => 'Driver Scorecards',
-        ])->name('index');
+    Route::prefix('driver-scores')->name('driver-scores.')->controller(DriverScoreController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/recalculate', 'recalculate')->middleware('throttle:6,1')->name('recalculate');
+        Route::get('/{driver}', 'show')->where('driver', '[a-f0-9]{24}')->name('show');
     });
 
     // -----------------------------------------------------------------------
-    // Feature 17 — Fleet cost and performance analytics (managers only)
+    // Feature 17 — Fleet cost-per-kilometre dashboard (managers only)
+    //   GET /fleet/analytics          fleet.analytics.index   (?start_date= &end_date= &vehicle_id= &department=)
+    //   GET /fleet/analytics/export   fleet.analytics.export  (same filters, per-vehicle CSV)
+    // Methods are appended to the shared AnalyticsController; its /analytics
+    // routes in web.php are unchanged. Role checks happen in the controller.
     // -----------------------------------------------------------------------
-    Route::prefix('analytics')->name('analytics.')->group(function () {
-        Route::view('/', 'motiur.placeholder', [
-            'feature' => 17,
-            'module'  => 'Fleet Analytics',
-        ])->name('index');
+    Route::prefix('analytics')->name('analytics.')->controller(AnalyticsController::class)->group(function () {
+        Route::get('/', 'fleetCost')->name('index');
+        Route::get('/export', 'exportFleetCost')->middleware('throttle:20,1')->name('export');
     });
 
 });
