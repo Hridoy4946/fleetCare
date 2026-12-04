@@ -158,6 +158,25 @@
                 Toll &amp; Parking
             </x-nav-link>
 
+            {{-- Features 13 and 16 (Motiur): managers see everyone, drivers their own records --}}
+            @if(in_array(auth()->user()?->role, array_merge(config('motiur.roles.fleet_manager', []), config('motiur.roles.company_driver', [])), true))
+            <x-nav-link href="{{ route('fleet.incidents.index') }}" :active="request()->routeIs('fleet.incidents.*')">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                Incidents
+            </x-nav-link>
+
+            <x-nav-link href="{{ route('fleet.driver-scores.index') }}" :active="request()->routeIs('fleet.driver-scores.*')">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
+                </svg>
+                {{ auth()->user()?->role === 'driver' ? 'My Scorecard' : 'Driver Scorecards' }}
+            </x-nav-link>
+            @endif
+
             @if(in_array(auth()->user()?->role, ['super_admin', 'fleet_manager', 'maintenance_staff', 'finance', 'manager', 'admin']))
             {{-- Section: Maintenance --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Maintenance</p>
@@ -198,6 +217,16 @@
                 </svg>
                 Cost per KM
             </x-nav-link>
+
+            {{-- Feature 17 (Motiur): fleet cost & CPK dashboard, managers only --}}
+            @if(in_array(auth()->user()?->role, config('motiur.roles.fleet_manager', []), true))
+            <x-nav-link href="{{ route('fleet.analytics.index') }}" :active="request()->routeIs('fleet.analytics.*')">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                </svg>
+                Fleet Cost &amp; CPK
+            </x-nav-link>
+            @endif
 
             <x-nav-link href="{{ route('analytics.fuel-efficiency') }}" :active="request()->routeIs('analytics.fuel-efficiency')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
