@@ -72,7 +72,8 @@
         {{-- Navigation --}}
         <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
 
-            @if(!in_array(auth()->user()?->role, ['internal_client', 'client']))
+            {{-- Drivers cannot open the dashboard, vehicles or drivers pages (403). --}}
+            @if(!in_array(auth()->user()?->role, ['internal_client', 'client', 'driver']))
             {{-- Dashboard --}}
             <x-nav-link href="{{ route('dashboard') }}" :active="request()->routeIs('dashboard')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -199,7 +200,8 @@
 
             @endif
 
-            {{-- Section: Analytics --}}
+            {{-- Section: Analytics (staff only; drivers get 403) --}}
+            @if(auth()->user()?->role !== 'driver')
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Analytics</p>
 
             <x-nav-link href="{{ route('analytics.index') }}" :active="request()->routeIs('analytics.index')">
@@ -242,6 +244,7 @@
                 </svg>
                 Expiry Alerts
             </x-nav-link>
+            @endif
 
             {{-- Feature 15: Insurance Policies --}}
             <x-nav-link href="{{ route('insurance.index') }}" :active="request()->routeIs('insurance.*')">

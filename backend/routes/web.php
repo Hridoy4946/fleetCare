@@ -17,6 +17,7 @@ use App\Http\Controllers\MaintenanceAlertController;
 use App\Http\Controllers\ClientBookingController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InsurancePolicyController;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -50,8 +51,12 @@ Route::middleware(['auth'])->group(function () {
     // -----------------------------------------------------------------------
     // Dashboard (root redirect)
     // -----------------------------------------------------------------------
-    Route::get('/', fn () => redirect()->route('dashboard'));
-    Route::get('/dashboard', [AnalyticsController::class, 'index'])->name('dashboard');
+    // Drivers have no fleet-wide dashboard; send them to their trips.
+    Route::get('/', fn () => auth()->user()->role === User::ROLE_DRIVER
+        ? redirect()->route('trips.index')
+        : redirect()->route('dashboard'));
+    // Fleet-wide figures (costs, other drivers' expiry dates) are staff-only.
+    Route::get('/dashboard', [AnalyticsController::class, 'index'])->middleware('fleet.operations')->name('dashboard');
 
     // -----------------------------------------------------------------------
     // 2A. VEHICLES
@@ -141,7 +146,7 @@ Route::middleware(['auth'])->group(function () {
     // -----------------------------------------------------------------------
     // 2F. ANALYTICS REPORTS
     // -----------------------------------------------------------------------
-    Route::prefix('analytics')->name('analytics.')->group(function () {
+    Route::prefix('analytics')->name('analytics.')->middleware('fleet.operations')->group(function () {
         Route::get('/',                   [AnalyticsController::class, 'index'])->name('index');
         Route::get('/cost-per-km',        [AnalyticsController::class, 'costPerKm'])->name('cost-per-km');
         Route::get('/fuel-efficiency',    [AnalyticsController::class, 'fuelEfficiency'])->name('fuel-efficiency');
