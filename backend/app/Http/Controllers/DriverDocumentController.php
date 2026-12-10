@@ -95,7 +95,7 @@ class DriverDocumentController extends Controller
      * Download or view a stored compliance document.
      * GET /drivers/{driver}/documents/{document}/download
      */
-    public function download(Driver $driver, DriverDocument $document): StreamedResponse|BinaryFileResponse
+    public function download(Driver $driver, DriverDocument $document): StreamedResponse|BinaryFileResponse|RedirectResponse
     {
         // Verify document belongs to driver
         if ((string) $document->driver_id !== (string) $driver->getKey()) {
