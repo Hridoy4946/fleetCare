@@ -13,7 +13,7 @@ class RestrictClientPortal
     {
         if (in_array($request->user()?->role, [User::ROLE_INTERNAL_CLIENT, User::ROLE_CLIENT], true)) {
             if ($request->is('/')) return redirect()->route('bookings.index');
-            if (! $request->routeIs('bookings.*', 'logout')) {
+            if (! $request->routeIs('bookings.*', 'profile.*', 'notifications.*', 'logout')) {
                 abort(403, 'Client accounts are limited to their own bookings.');
             }
         }

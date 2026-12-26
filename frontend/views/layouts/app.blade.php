@@ -4,12 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%231e3a8a'%3E%3Crect width='24' height='24' rx='5'/%3E%3Cpath fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M8 16a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm10 0a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM12 15V7H5v8h1m6 0h3m2 0l1-1v-3l-2-3h-3v7'/%3E%3C/svg%3E" />
     <title>@yield('title', 'FleetCare') — FleetCare Portal</title>
+
+    {{-- Dark mode bootstrap (runs before paint to avoid flash) --}}
+    <script>
+        if (localStorage.getItem('fc_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
 
     {{-- Tailwind CSS CDN --}}
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     colors: {
@@ -35,8 +44,27 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
-    {{-- Heroicons (via CDN) --}}
-    <script src="https://unpkg.com/@heroicons/react@2.0.18/dist/heroicons.min.js" defer></script>
+    <style>
+        html.dark, html.dark body { background-color: #0f172a; color: #e2e8f0; }
+        html.dark header { background-color: #1e293b !important; border-color: #334155 !important; }
+        html.dark .bg-white { background-color: #1e293b !important; }
+        html.dark .bg-slate-50 { background-color: #0f172a !important; }
+        html.dark .bg-slate-100 { background-color: #0f172a !important; }
+        html.dark .text-slate-900, html.dark .text-slate-800 { color: #f1f5f9 !important; }
+        html.dark .text-slate-700, html.dark .text-slate-600 { color: #cbd5e1 !important; }
+        html.dark .text-slate-500 { color: #94a3b8 !important; }
+        html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-300 { border-color: #334155 !important; }
+        html.dark .ring-slate-200 { --tw-ring-color: #334155 !important; }
+        html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+        html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+        html.dark input, html.dark select, html.dark textarea {
+            background-color: #0f172a !important;
+            border-color: #475569 !important;
+            color: #f1f5f9 !important;
+        }
+        html.dark input::placeholder, html.dark textarea::placeholder { color: #64748b !important; }
+        html.dark tr:hover { background-color: rgba(51, 65, 85, 0.45) !important; }
+    </style>
 
     @stack('head')
 </head>
@@ -237,6 +265,14 @@
                 Fuel Efficiency
             </x-nav-link>
 
+            <x-nav-link href="{{ route('analytics.department-costs') }}" :active="request()->routeIs('analytics.department-costs')">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                </svg>
+                Department Costs
+            </x-nav-link>
+
             <x-nav-link href="{{ route('analytics.expiry-alerts') }}" :active="request()->routeIs('analytics.expiry-alerts')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -244,7 +280,6 @@
                 </svg>
                 Expiry Alerts
             </x-nav-link>
-            @endif
 
             {{-- Feature 15: Insurance Policies --}}
             <x-nav-link href="{{ route('insurance.index') }}" :active="request()->routeIs('insurance.*')">
@@ -254,6 +289,7 @@
                 </svg>
                 Insurance Policies
             </x-nav-link>
+            @endif
 
             {{-- Section: Administration --}}
             @if(auth()->user()?->role === 'super_admin' || auth()->user()?->role === 'fleet_manager')
@@ -284,13 +320,17 @@
         <div class="border-t border-fleet-800 px-4 py-3">
             @auth
             <div class="flex items-center gap-3">
-                <div class="flex-shrink-0 w-9 h-9 rounded-full bg-fleet-600 flex items-center justify-center text-sm font-bold uppercase">
-                    {{ substr(auth()->user()->name, 0, 1) }}
-                </div>
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm font-medium text-white truncate">{{ auth()->user()->name }}</p>
-                    <p class="text-xs text-fleet-300 truncate capitalize">{{ str_replace('_', ' ', auth()->user()->role) }}</p>
-                </div>
+                <a href="{{ route('profile.show') }}"
+                   title="View Account Details"
+                   class="flex items-center gap-3 flex-1 min-w-0 rounded-lg p-1 -m-1 hover:bg-fleet-800 transition-colors">
+                    <div class="flex-shrink-0 w-9 h-9 rounded-full bg-fleet-600 flex items-center justify-center text-sm font-bold uppercase text-white">
+                        {{ substr(auth()->user()->name, 0, 1) }}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-white truncate">{{ auth()->user()->name }}</p>
+                        <p class="text-xs text-fleet-300 truncate capitalize">{{ str_replace('_', ' ', auth()->user()->role) }}</p>
+                    </div>
+                </a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" title="Logout"
@@ -327,10 +367,10 @@
                 </div>
 
                 {{-- Right-side actions --}}
-                <div class="flex items-center gap-4">
+                <div class="flex items-center gap-3">
                     {{-- Global search (placeholder) --}}
                     <div class="relative hidden md:block">
-                        <input type="text" placeholder="Quick search…"
+                        <input id="global-quick-search" name="q" type="text" placeholder="Quick search…"
                                class="w-56 pl-9 pr-4 py-1.5 text-sm rounded-lg border border-slate-200
                                       bg-slate-50 text-slate-700 placeholder-slate-400
                                       focus:outline-none focus:ring-2 focus:ring-fleet-500 focus:border-transparent
@@ -342,15 +382,116 @@
                         </svg>
                     </div>
 
-                    {{-- Notification bell (placeholder) --}}
-                    <button class="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    {{-- Dark / Light mode toggle --}}
+                    <button type="button"
+                            x-data="{ dark: document.documentElement.classList.contains('dark') }"
+                            @click="dark = !dark; document.documentElement.classList.toggle('dark', dark); localStorage.setItem('fc_theme', dark ? 'dark' : 'light');"
+                            :title="dark ? 'Switch to light mode' : 'Switch to dark mode'"
+                            aria-label="Toggle dark mode"
+                            class="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">
+                        <svg x-show="!dark" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                                  d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
                         </svg>
-                        {{-- Unread dot --}}
-                        <span class="absolute top-1.5 right-1.5 block w-2 h-2 rounded-full bg-red-500 ring-2 ring-white"></span>
+                        <svg x-show="dark" style="display:none" class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                        </svg>
                     </button>
+
+                    {{-- Live Notification Bell Dropdown --}}
+                    @php
+                        $bellState = auth()->check()
+                            ? app(\App\Services\NotificationBellService::class)->stateForUser(auth()->user())
+                            : ['items' => [], 'count' => 0, 'has_dismissed' => false];
+                    @endphp
+                    <div class="relative"
+                         x-data="{
+                             open: false,
+                             busy: false,
+                             items: @js($bellState['items']),
+                             hasDismissed: @js($bellState['has_dismissed']),
+                             async postAction(url) {
+                                 if (this.busy) return;
+                                 this.busy = true;
+                                 try {
+                                     const token = document.querySelector('meta[name=csrf-token]')?.content || '';
+                                     const res = await fetch(url, {
+                                         method: 'POST',
+                                         headers: {
+                                             'Accept': 'application/json',
+                                             'X-CSRF-TOKEN': token,
+                                         },
+                                     });
+                                     if (res.ok) {
+                                         const data = await res.json();
+                                         if (data.state) {
+                                             this.items = data.state.items;
+                                             this.hasDismissed = data.state.has_dismissed;
+                                         }
+                                     }
+                                 } finally {
+                                     this.busy = false;
+                                 }
+                             }
+                         }"
+                         @click.outside="open = false">
+                        <button type="button"
+                                @click="open = !open"
+                                aria-label="Notifications"
+                                class="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                            </svg>
+                            <span x-show="items.length > 0"
+                                  x-text="items.length > 9 ? '9+' : items.length"
+                                  @if($bellState['count'] === 0) style="display:none" @endif
+                                  class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold ring-2 ring-white dark:ring-slate-800">
+                                {{ $bellState['count'] > 9 ? '9+' : $bellState['count'] }}
+                            </span>
+                        </button>
+
+                        <div x-show="open" x-transition style="display:none"
+                             class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-lg ring-1 ring-slate-200 z-50 overflow-hidden">
+                            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                                <span class="text-sm font-semibold text-slate-800">Notifications</span>
+                                <div class="flex items-center gap-3">
+                                    <span class="text-xs text-slate-500" x-text="items.length + ' active'">{{ $bellState['count'] }} active</span>
+                                    <button type="button"
+                                            x-show="items.length > 0"
+                                            :disabled="busy"
+                                            @click="postAction('{{ route('notifications.clear') }}')"
+                                            class="text-xs font-medium text-fleet-600 hover:text-fleet-700 dark:text-blue-400 dark:hover:text-blue-300 disabled:opacity-50 transition">
+                                        Clear
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                                <template x-for="item in items" :key="item.key">
+                                    <a :href="item.url"
+                                       class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
+                                        <span class="mt-1.5 flex-shrink-0 w-2 h-2 rounded-full"
+                                              :class="item.level === 'danger' ? 'bg-red-500' : (item.level === 'warning' ? 'bg-amber-500' : 'bg-blue-500')"></span>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-sm font-medium text-slate-800" x-text="item.title"></p>
+                                            <p class="text-xs text-slate-500 mt-0.5" x-text="item.subtitle"></p>
+                                        </div>
+                                    </a>
+                                </template>
+                                <div x-show="items.length === 0" class="px-4 py-8 text-center text-sm text-slate-400 space-y-2">
+                                    <p>All caught up — no active alerts.</p>
+                                    <button type="button"
+                                            x-show="hasDismissed"
+                                            :disabled="busy"
+                                            @click="postAction('{{ route('notifications.restore') }}')"
+                                            class="inline-flex items-center text-xs font-medium text-fleet-600 hover:underline dark:text-blue-400 disabled:opacity-50">
+                                        Restore alerts
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </header>

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Driver Registry & Document Vault')
-@section('page-title', 'Feature 2: Driver Registry & Compliance Document Vault')
+@section('page-title', 'Driver Registry')
 
 @section('content')
 <div class="space-y-6">

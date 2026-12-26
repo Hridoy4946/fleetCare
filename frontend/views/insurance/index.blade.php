@@ -98,7 +98,10 @@
         @empty
         <tr>
             <td colspan="8" class="px-4 py-8 text-center text-slate-400">
-                No insurance policies found. <a href="{{ route('insurance.create') }}" class="text-fleet-600 hover:underline">Add the first one.</a>
+                No insurance policies found.
+                @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin','super_admin'], true))
+                    <a href="{{ route('insurance.create') }}" class="text-fleet-600 hover:underline">Add the first one.</a>
+                @endif
             </td>
         </tr>
         @endforelse
