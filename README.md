@@ -5,6 +5,36 @@
 
 ---
 
+## 👥 Group Members
+
+| Student ID | Name |
+|------------|------|
+| 21201316 | MD. MONIRUZZAMAN HRIDOY |
+| 23301525 | Sanjida Afrin Mithila |
+| 23301518 | Projukti Sinha |
+| 24301577 | Motiur Rahman Mim |
+
+---
+
+## 📋 Project Information
+
+| Field | Details |
+|-------|---------|
+| **Section** | 9 |
+| **Section Faculty** | Sadif Ahmed [SADA] |
+| **GitHub Repository** | https://github.com/Hridoy4946/fleetCare |
+| **Tech Stack** | PHP 8.2+, Laravel 11.x, MongoDB (mongodb/laravel-mongodb), Tailwind CSS, Laravel Blade, Chart.js, DomPDF (barryvdh/laravel-dompdf), Excel Import (maatwebsite/excel) |
+
+---
+
+## 📊 Class Diagram
+
+The system class diagram below shows the domain model, entity relationships, and key attributes:
+
+[FleetCare Class Diagram](docs/assets/FleetCare_ClassDiagram_G6-1.pdf)
+
+---
+
 ## 📁 Repository Structure
 
 ```
@@ -185,6 +215,14 @@ Controller  →  Service  →  Model  →  MongoDB
 | **Member D** | Analytics reports, Dashboard, Audit Logs |
 
 > Each domain has its own controller, service(s), model, and view folder for clean parallel development.
+
+---
+
+## 📊 Class Diagram
+
+The system class diagram below shows the domain model, entity relationships, and key attributes:
+
+[FleetCare Class Diagram](docs/assets/FleetCare_ClassDiagram_G6-1.pdf)
 
 ---
 
