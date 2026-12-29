@@ -83,7 +83,9 @@
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200 p-5">
         <div class="flex items-center justify-between mb-4">
             <h3 class="font-semibold text-slate-800">Recent Trip Activity (Last 7 Days)</h3>
+            @if(auth()->user()?->role !== 'maintenance_staff')
             <a href="{{ route('trips.index') }}" class="text-sm text-fleet-600 hover:underline">View all →</a>
+            @endif
         </div>
         <x-data-table :headers="['Plate', 'Driver', 'Route', 'Scheduled', 'Status', 'Cost']">
             @forelse($recentTrips as $trip)

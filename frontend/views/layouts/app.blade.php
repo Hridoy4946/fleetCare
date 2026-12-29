@@ -98,10 +98,17 @@
         </div>
 
         {{-- Navigation --}}
+        @php
+            $navRole = auth()->user()?->role;
+            $isClient = in_array($navRole, ['internal_client', 'client'], true);
+            $isDriver = $navRole === 'driver';
+            $isFinance = $navRole === 'finance';
+            $canWriteFleetOps = in_array($navRole, ['fleet_manager', 'maintenance_staff', 'manager', 'admin'], true);
+        @endphp
         <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
 
-            {{-- Drivers cannot open the dashboard, vehicles or drivers pages (403). --}}
-            @if(!in_array(auth()->user()?->role, ['internal_client', 'client', 'driver']))
+            {{-- Drivers, clients, and finance do not see the fleet-wide overview / registry links. --}}
+            @if(!$isClient && !$isDriver && !$isFinance)
             {{-- Dashboard --}}
             <x-nav-link href="{{ route('dashboard') }}" :active="request()->routeIs('dashboard')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -139,7 +146,7 @@
             </x-nav-link>
             @endif
 
-            @if(!in_array(auth()->user()?->role, ['internal_client', 'client']))
+            @if(!$isClient && !$isFinance && $navRole !== 'maintenance_staff')
             {{-- Section: Operations --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Operations</p>
 
@@ -206,7 +213,9 @@
             </x-nav-link>
             @endif
 
-            @if(in_array(auth()->user()?->role, ['super_admin', 'fleet_manager', 'maintenance_staff', 'finance', 'manager', 'admin']))
+            @endif {{-- end operations section (hidden from client, finance, maintenance_staff) --}}
+
+            @if(in_array($navRole, ['super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin'], true))
             {{-- Section: Maintenance --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Maintenance</p>
 
@@ -228,10 +237,11 @@
 
             @endif
 
-            {{-- Section: Analytics (staff only; drivers get 403) --}}
-            @if(auth()->user()?->role !== 'driver')
+            {{-- Section: Analytics (staff only; drivers & clients get 403) --}}
+            @if(!$isClient && !$isDriver)
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Analytics</p>
 
+            @if(!$isFinance)
             <x-nav-link href="{{ route('analytics.index') }}" :active="request()->routeIs('analytics.index')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -239,6 +249,7 @@
                 </svg>
                 Dashboard
             </x-nav-link>
+            @endif
 
             <x-nav-link href="{{ route('analytics.cost-per-km') }}" :active="request()->routeIs('analytics.cost-per-km')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -249,7 +260,7 @@
             </x-nav-link>
 
             {{-- Feature 17 (Motiur): fleet cost & CPK dashboard, managers only --}}
-            @if(in_array(auth()->user()?->role, config('motiur.roles.fleet_manager', []), true))
+            @if(in_array($navRole, config('motiur.roles.fleet_manager', []), true))
             <x-nav-link href="{{ route('fleet.analytics.index') }}" :active="request()->routeIs('fleet.analytics.*')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
@@ -258,6 +269,7 @@
             </x-nav-link>
             @endif
 
+            @if(!$isFinance)
             <x-nav-link href="{{ route('analytics.fuel-efficiency') }}" :active="request()->routeIs('analytics.fuel-efficiency')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
@@ -280,8 +292,9 @@
                 </svg>
                 Expiry Alerts
             </x-nav-link>
+            @endif
 
-            {{-- Feature 15: Insurance Policies --}}
+            {{-- Feature 15: Insurance Policies (read-only for super_admin/finance) --}}
             <x-nav-link href="{{ route('insurance.index') }}" :active="request()->routeIs('insurance.*')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -292,7 +305,7 @@
             @endif
 
             {{-- Section: Administration --}}
-            @if(auth()->user()?->role === 'super_admin' || auth()->user()?->role === 'fleet_manager')
+            @if($navRole === 'super_admin' || $navRole === 'fleet_manager')
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Administration</p>
 
             <x-nav-link href="{{ route('audit-logs.index') }}" :active="request()->routeIs('audit-logs.*')">
@@ -303,7 +316,8 @@
                 Audit Logs
             </x-nav-link>
 
-            {{-- Feature 19: Bulk Import --}}
+            {{-- Feature 19: Bulk Import (write roles only; super_admin is read-only in FleetOperations) --}}
+            @if($canWriteFleetOps)
             <x-nav-link href="{{ route('imports.index') }}" :active="request()->routeIs('imports.*')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -312,8 +326,7 @@
                 Bulk Import
             </x-nav-link>
             @endif
-
-            @endif {{-- end non-client navigation --}}
+            @endif
         </nav>
 
         {{-- User Profile Footer --}}
@@ -552,7 +565,7 @@
         </div>
 
         {{-- ---- PAGE CONTENT ---- --}}
-        <main class="flex-1 overflow-y-auto px-6 py-4">
+        <main class="flex-1 overflow-y-auto px-6 py-4 pb-16">
             @yield('content')
         </main>
 
@@ -561,6 +574,10 @@
 
 {{-- Alpine.js for interactive components --}}
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+@auth
+@include('components.assistant-drawer')
+@endauth
 
 @stack('scripts')
 </body>

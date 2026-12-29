@@ -69,6 +69,12 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/notifications/clear', [NotificationController::class, 'clear'])->name('notifications.clear');
     Route::post('/notifications/restore', [NotificationController::class, 'restore'])->name('notifications.restore');
 
+    // Sprint 4 — Read-only, role-aware RAG Assistant (RBAC filtering enforced inside AssistantContextService)
+    Route::post('/assistant/chat', [\App\Http\Controllers\AssistantController::class, 'chat'])
+        ->withoutMiddleware(\App\Http\Middleware\RestrictClientPortal::class)
+        ->middleware('throttle:20,1')
+        ->name('assistant.chat');
+
     // -----------------------------------------------------------------------
     // 2A. VEHICLES
     //   GET  /vehicles              → index    vehicles.index
