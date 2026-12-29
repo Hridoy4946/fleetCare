@@ -7,7 +7,7 @@
 
 <div class="space-y-6">
 <form class="flex gap-3" method="GET"><label>From <input type="date" name="from" value="{{ $from->format('Y-m-d') }}" class="border p-2"></label><label>To <input type="date" name="to" value="{{ $to->format('Y-m-d') }}" class="border p-2"></label><button class="bg-blue-700 text-white rounded p-2">Apply dates</button></form>
-<p class="text-sm text-slate-600">Cost per km includes fuel purchases, closed maintenance costs posted in this period, tire costs, and toll/parking expenses. Maintenance parts are already included in work-order costs; receipts are not counted again. No distance means no cost/km ratio.</p>
+<p class="text-sm text-slate-600">Cost per km includes fuel purchases, closed maintenance costs posted in this period, tire costs, and toll/parking expenses. Maintenance parts are already included in work-order costs; receipts are not counted again. Distance comes from fuel-log odometer readings, or completed trips for months without them. No distance means no cost/km ratio.</p>
     <div class="grid grid-cols-3 gap-4">
         <x-stat-card label="Total Distance" :value="number_format($fleetAggregate['total_km'], 0) . ' km'" color="blue" />
         <x-stat-card label="Total Fuel Cost" :value="'৳ ' . number_format($fleetAggregate['total_fuel_cost'], 0)" color="amber" />

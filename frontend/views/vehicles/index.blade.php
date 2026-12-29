@@ -65,7 +65,7 @@
                 @endif
             </div>
 
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
             <a href="{{ route('vehicles.create') }}" class="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-fleet-600 text-white rounded-lg text-sm font-semibold hover:bg-fleet-700 transition shadow-sm">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 Register New Vehicle
@@ -112,22 +112,22 @@
                 @endif
             </td>
             <td class="px-4 py-3">
-                @if($vehicle->isDispatchable())
+                @if(empty($blockers[(string) $vehicle->getKey()]))
                     <span class="inline-flex items-center text-xs font-medium text-emerald-700">
                         <svg class="w-4 h-4 mr-1 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         Eligible
                     </span>
                 @else
-                    <span class="inline-flex items-center text-xs font-medium text-red-600" title="{{ $vehicle->lifecycle_state !== 'Active' ? 'Blocked: Vehicle is ' . $vehicle->lifecycle_state : 'Blocked: Insurance expired' }}">
+                    <span class="inline-flex items-center text-xs font-medium text-red-600" title="{{ implode(' ', $blockers[(string) $vehicle->getKey()]) }}">
                         <svg class="w-4 h-4 mr-1 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        Blocked ({{ $vehicle->lifecycle_state }})
+                        Blocked{{ $vehicle->lifecycle_state !== 'Active' ? ' ('.$vehicle->lifecycle_state.')' : '' }}
                     </span>
                 @endif
             </td>
             <td class="px-4 py-3">
                 <div class="flex items-center gap-2">
                     <a href="{{ route('vehicles.show', $vehicle) }}" class="px-2 py-1 text-xs font-medium text-fleet-700 hover:bg-fleet-50 rounded transition">Details</a>
-                    @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                    @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true) && ! $vehicle->trashed())
                     <a href="{{ route('vehicles.edit', $vehicle) }}" class="px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded transition">Edit</a>
                     @endif
                 </div>

@@ -27,6 +27,8 @@ $app = Application::configure(basePath: dirname(__DIR__, 2))
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => route('login'));
+        // Signed-in users who open /login go to their own home page, not the fleet dashboard.
+        $middleware->redirectUsersTo('/');
         $middleware->alias(['fleet.operations' => \App\Http\Middleware\FleetOperations::class]);
         // Internal clients may only reach the booking portal (Feature 6).
         $middleware->appendToGroup('web', [\App\Http\Middleware\RestrictClientPortal::class]);

@@ -65,43 +65,7 @@ class DispatchService
             return false;
         }
 
-        if ($vehicle->lifecycle_state !== Vehicle::LIFECYCLE_ACTIVE) {
-            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] is currently [{$vehicle->lifecycle_state}]. Vehicles can only be dispatched when Active.";
-        }
-
-        // Feature 11: maintenance grace periods are a hard dispatch rule.
-        if (app(\App\Services\MaintenanceThresholdService::class)->shouldBlockDispatch($vehicle)) {
-            $this->errors[] = "Vehicle [{$vehicle->plate_number}] has overdue maintenance beyond the permitted grace period.";
-        }
-
-        if (\App\Models\WorkOrder::where('vehicle_id', $vehicleId)->whereIn('status', [\App\Models\WorkOrder::STATUS_ASSIGNED, \App\Models\WorkOrder::STATUS_IN_PROGRESS])->exists()) {
-            $this->errors[] = 'Vehicle has an assigned or in-progress repair.';
-        }
-        if (\App\Models\Tire::where('vehicle_id', $vehicleId)->where('status', 'Installed')->where('replacement_required', true)->exists()) {
-            $this->errors[] = 'An installed tire requires replacement.';
-        }
-
-        // --- Rule 2: Vehicle must have no active trip ----------------------
-        $activeVehicleTrip = Trip::where('vehicle_id', $vehicleId)
-            ->whereIn('status', [Trip::STATUS_IN_PROGRESS, Trip::STATUS_SCHEDULED])
-            ->exists();
-
-        if ($activeVehicleTrip) {
-            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] is already assigned to an ongoing/scheduled trip.";
-        }
-
-        // --- Rule 3 (Feature 1 & 15): Insurance expiry ------------------------
-        $expiredPolicy = app(InsuranceExpiryService::class)->getBlockingExpiredInsurancePolicy($vehicleId);
-        if ($expiredPolicy) {
-            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] insurance policy [{$expiredPolicy->policy_number}] expired on " . Carbon::parse($expiredPolicy->expiry_date)->format('d M Y') . ".";
-        } elseif ($vehicle->insurance_expiry && Carbon::parse($vehicle->insurance_expiry)->isPast()) {
-            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] insurance expired on " . Carbon::parse($vehicle->insurance_expiry)->format('d M Y') . ".";
-        }
-
-        // --- Rule 4: Registration expiry ----------------------------------
-        if ($vehicle->registration_expiry && Carbon::parse($vehicle->registration_expiry)->isPast()) {
-            $this->errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] road registration has expired.";
-        }
+        $this->errors = $this->vehicleBlockers($vehicle);
 
         // --- Rules 5-7 (Feature 2): Driver compliance vault & license ----
         if (! $driver) {
@@ -123,6 +87,58 @@ class DispatchService
         }
 
         return empty($this->errors);
+    }
+
+    /**
+     * Every reason the vehicle itself cannot be dispatched, independent of the driver.
+     * The vehicle pages use this too, so they always agree with dispatch.
+     *
+     * @return array<string>
+     */
+    public function vehicleBlockers(Vehicle $vehicle): array
+    {
+        $errors = [];
+        $vehicleId = (string) $vehicle->getKey();
+
+        if ($vehicle->lifecycle_state !== Vehicle::LIFECYCLE_ACTIVE) {
+            $errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] is currently [{$vehicle->lifecycle_state}]. Vehicles can only be dispatched when Active.";
+        }
+
+        // Feature 11: maintenance grace periods are a hard dispatch rule.
+        if (app(\App\Services\MaintenanceThresholdService::class)->shouldBlockDispatch($vehicle)) {
+            $errors[] = "Vehicle [{$vehicle->plate_number}] has overdue maintenance beyond the permitted grace period.";
+        }
+
+        if (\App\Models\WorkOrder::where('vehicle_id', $vehicleId)->whereIn('status', [\App\Models\WorkOrder::STATUS_ASSIGNED, \App\Models\WorkOrder::STATUS_IN_PROGRESS])->exists()) {
+            $errors[] = 'Vehicle has an assigned or in-progress repair.';
+        }
+        if (\App\Models\Tire::where('vehicle_id', $vehicleId)->where('status', 'Installed')->where('replacement_required', true)->exists()) {
+            $errors[] = 'An installed tire requires replacement.';
+        }
+
+        // --- Rule 2: Vehicle must have no active trip ----------------------
+        $activeVehicleTrip = Trip::where('vehicle_id', $vehicleId)
+            ->whereIn('status', [Trip::STATUS_IN_PROGRESS, Trip::STATUS_SCHEDULED])
+            ->exists();
+
+        if ($activeVehicleTrip) {
+            $errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] is already assigned to an ongoing/scheduled trip.";
+        }
+
+        // --- Rule 3 (Feature 1 & 15): Insurance expiry ------------------------
+        $expiredPolicy = app(InsuranceExpiryService::class)->getBlockingExpiredInsurancePolicy($vehicleId);
+        if ($expiredPolicy) {
+            $errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] insurance policy [{$expiredPolicy->policy_number}] expired on " . Carbon::parse($expiredPolicy->expiry_date)->format('d M Y') . ".";
+        } elseif ($vehicle->insurance_expiry && Carbon::parse($vehicle->insurance_expiry)->isPast()) {
+            $errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] insurance expired on " . Carbon::parse($vehicle->insurance_expiry)->format('d M Y') . ".";
+        }
+
+        // --- Rule 4: Registration expiry ----------------------------------
+        if ($vehicle->registration_expiry && Carbon::parse($vehicle->registration_expiry)->isPast()) {
+            $errors[] = "Dispatch Blocked: Vehicle [{$vehicle->plate_number}] road registration has expired.";
+        }
+
+        return $errors;
     }
 
     /** Create the trip and its audit entry in the same MongoDB transaction. */

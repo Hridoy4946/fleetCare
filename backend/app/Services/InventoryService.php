@@ -21,10 +21,11 @@ class InventoryService
         abort_unless(
             $actor->is_active
             && in_array($actor->role, [
+                'super_admin',
                 'fleet_manager',
+                'maintenance_staff',
                 'manager',
                 'admin',
-
             ], true),
             403
         );

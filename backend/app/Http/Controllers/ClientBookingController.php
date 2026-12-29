@@ -22,7 +22,7 @@ class ClientBookingController extends Controller
 
     private function isManager(): bool
     {
-        return auth()->user()?->role === User::ROLE_FLEET_MANAGER;
+        return (bool) auth()->user()?->managesFleet();
     }
 
     private function authorizePortal(): void
@@ -51,13 +51,13 @@ class ClientBookingController extends Controller
 
     public function create(): View
     {
-        abort_unless($this->isClient(), 403);
+        abort_unless($this->isClient() || auth()->user()?->role === User::ROLE_SUPER_ADMIN, 403);
         return view('bookings.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        abort_unless($this->isClient(), 403);
+        abort_unless($this->isClient() || auth()->user()?->role === User::ROLE_SUPER_ADMIN, 403);
         $validated = $request->validate([
             'pickup_location' => 'required|string|max:200|different:dropoff_location',
             'dropoff_location' => 'required|string|max:200',

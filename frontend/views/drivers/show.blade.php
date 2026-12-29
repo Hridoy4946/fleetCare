@@ -12,12 +12,12 @@
             &larr; Back to Driver Roster
         </a>
         <div class="flex items-center gap-2">
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true) && ! $driver->trashed())
             <a href="{{ route('drivers.edit', $driver) }}" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-slate-700 transition">
                 Edit Profile
             </a>
             @endif
-            @if($driver->isEligibleForDispatch() && in_array(auth()->user()?->role, ['fleet_manager','manager','admin'], true))
+            @if($driver->isEligibleForDispatch() && in_array(auth()->user()?->role, ['super_admin','fleet_manager','manager','admin'], true))
             <a href="{{ route('trips.dispatch') }}?driver_id={{ $driver->getKey() }}" class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition shadow-sm">
                 + Assign to Trip
             </a>
@@ -125,7 +125,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
             {{-- Upload Document Form Box --}}
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true) && ! $driver->trashed())
             <div class="lg:col-span-1 bg-white p-5 rounded-xl shadow-sm ring-1 ring-slate-200">
                 <h3 class="text-sm font-bold text-slate-800 pb-2 border-b border-slate-100 mb-4">
                     Upload Document to Vault
@@ -182,7 +182,7 @@
             @endif
 
             {{-- Vault Documents Table --}}
-            <div class="{{ in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true) ? 'lg:col-span-2' : 'lg:col-span-3' }} bg-white p-5 rounded-xl shadow-sm ring-1 ring-slate-200">
+            <div class="{{ in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true) ? 'lg:col-span-2' : 'lg:col-span-3' }} bg-white p-5 rounded-xl shadow-sm ring-1 ring-slate-200">
                 <h3 class="text-sm font-bold text-slate-800 pb-2 border-b border-slate-100 mb-4">
                     Archived Compliance Documents
                 </h3>
@@ -209,7 +209,7 @@
                                         </div>
                                         <div>
                                             <span class="font-bold text-slate-800">{{ $doc->document_type }}</span>
-                                            <span class="block text-[10px] text-slate-400">{{ $doc->file_name }} ({{ number_format($doc->file_size / 1024, 0) }} KB)</span>
+                                            <span class="block text-[10px] text-slate-400">{{ $doc->file_path ? $doc->file_name.' ('.number_format($doc->file_size / 1024, 0).' KB)' : 'No file attached' }}</span>
                                         </div>
                                     </div>
                                 </td>
@@ -239,13 +239,15 @@
 
                                 <td class="py-3 px-3 text-right">
                                     <div class="flex items-center justify-end gap-1.5">
+                                        @if($doc->file_path)
                                         <a href="{{ route('drivers.documents.download', [$driver, $doc]) }}"
                                            title="Download Document"
                                            class="px-2 py-1 text-xs font-medium text-fleet-700 hover:bg-fleet-50 rounded transition">
                                             Download
                                         </a>
+                                        @endif
 
-                                        @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                                        @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true) && ! $driver->trashed())
                                         <form method="POST" action="{{ route('drivers.documents.destroy', [$driver, $doc]) }}"
                                               onsubmit="return confirm('Remove this document from the vault?');">
                                             @csrf

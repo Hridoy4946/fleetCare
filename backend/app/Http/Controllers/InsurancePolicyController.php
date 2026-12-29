@@ -173,7 +173,7 @@ class InsurancePolicyController extends Controller
         AuditLog::record(
             action:   'insurance_policy.deleted',
             entity:   'InsurancePolicy',
-            entityId: (string) $before['_id'] ?? 'unknown',
+            entityId: (string) $policy->getKey(),
             before:   $before,
             after:    null,
         );

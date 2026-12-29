@@ -178,6 +178,8 @@ class AssistantContextService
             'everything', 'overall', 'going on', 'update', 'state',
         ]);
 
+        $asksLicence = $this->mentionsAny($q, ['licen', 'medical']);
+
         // 1. Client: strictly own bookings count & status summary
         if (in_array($role, [User::ROLE_CLIENT, User::ROLE_INTERNAL_CLIENT], true)) {
             if ($wantsStatus || $this->mentionsAny($q, ['booking', 'bookings', 'request', 'requests', 'pending', 'approved', 'rejected', 'cancel', 'tracking'])) {
@@ -207,6 +209,18 @@ class AssistantContextService
 
         // 1b. Driver: strictly own assigned trips summary
         if ($role === User::ROLE_DRIVER) {
+            if ($asksLicence && ($own = Driver::where('user_id', (string) $user->getKey())->first())) {
+                $facts[] = [
+                    'label'  => 'Your Licence & Medical (Live)',
+                    'value'  => sprintf(
+                        'Driving licence expires %s. Medical clearance expires %s.',
+                        $this->expiryText($own->license_expiry),
+                        $this->expiryText($own->medical_clearance_expiry)
+                    ),
+                    'source' => 'Live: drivers (scoped to you)',
+                ];
+            }
+
             if ($wantsStatus || $this->mentionsAny($q, ['trip', 'trips', 'assigned', 'schedule', 'shift', 'journey'])) {
                 try {
                     $driverProfile = Driver::where('user_id', (string) $user->getKey())->first();
@@ -241,7 +255,9 @@ class AssistantContextService
 
         // 2. Insurance expiring/expired count (finance, super_admin, fleet_manager, maintenance_staff, manager, admin)
         if (in_array($role, ['finance', 'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin'], true)) {
-            if ($wantsStatus || $this->mentionsAny($q, ['insurance', 'policy', 'policies', 'expir', 'renew', 'fitness', 'tax'])) {
+            // "Expired licences" is a driver question, not an insurance one.
+            if ($wantsStatus || $this->mentionsAny($q, ['insurance', 'policy', 'policies', 'fitness', 'tax'])
+                || (! $asksLicence && $this->mentionsAny($q, ['expir', 'renew']))) {
                 try {
                     $expiringSoon = InsurancePolicy::expiringSoon(30)->count();
                     $expired = InsurancePolicy::expired()->count();
@@ -261,6 +277,32 @@ class AssistantContextService
                     // Fail gracefully
                 }
             }
+        }
+
+        // 2a. Driver licences and medical clearances (only roles that can open the Drivers pages)
+        if ($asksLicence && in_array($role, ['super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin'], true)) {
+            $medical = str_contains($q, 'medical');
+            $field = $medical ? 'medical_clearance_expiry' : 'license_expiry';
+            $expired = [];
+            $soon = [];
+            foreach (Driver::all() as $driver) {
+                $date = $driver->{$field};
+                if ($date?->isPast()) {
+                    $expired[] = $driver->full_name.' ('.$date->format('d M Y').')';
+                } elseif ($date && $date->lte(now()->addDays(30))) {
+                    $soon[] = $driver->full_name.' ('.$date->format('d M Y').')';
+                }
+            }
+
+            $facts[] = [
+                'label'  => ($medical ? 'Medical Clearances' : 'Driving Licences').' (Live)',
+                'value'  => sprintf(
+                    'Expired: %s. Expiring within 30 days: %s.',
+                    $expired ? implode(', ', $expired) : 'none',
+                    $soon ? implode(', ', $soon) : 'none'
+                ),
+                'source' => 'Live: drivers',
+            ];
         }
 
         // 2b. Work Orders summary (super_admin, fleet_manager, maintenance_staff, manager, admin)
@@ -381,6 +423,15 @@ class AssistantContextService
         }
 
         return $facts;
+    }
+
+    protected function expiryText($date): string
+    {
+        if (! $date) {
+            return 'on a date that is not recorded';
+        }
+
+        return $date->format('d M Y').($date->isPast() ? ' (expired)' : '');
     }
 
     /**

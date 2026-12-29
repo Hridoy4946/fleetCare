@@ -94,7 +94,7 @@
                     {{ optional($trip->vehicle)->plate_number ?? '—' }}
                 </td>
                 <td class="px-4 py-3 text-slate-600">
-                    {{ optional(optional($trip->driver)->user)->name ?? '—' }}
+                    {{ $trip->driver?->full_name ?? '—' }}
                 </td>
                 <td class="px-4 py-3 text-slate-600">
                     {{ $trip->route_details['origin'] ?? '?' }} → {{ $trip->route_details['destination'] ?? '?' }}

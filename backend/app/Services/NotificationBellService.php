@@ -191,6 +191,16 @@ class NotificationBellService
                     'level'       => 'danger',
                 ];
             }
+
+            // Only alerts that lead to a page in this role's menu.
+            $visible = match ($role) {
+                'finance'           => ['insurance_expiring'],
+                'maintenance_staff' => ['maintenance_overdue', 'insurance_expiring', 'license_expiring', 'medical_expiring', 'low_stock'],
+                default             => null,
+            };
+            if ($visible !== null) {
+                $items = array_values(array_filter($items, fn ($item) => in_array($item['key'], $visible, true)));
+            }
         } catch (\Throwable $e) {
             // Never break page rendering if a transient DB read fails inside the layout
         }

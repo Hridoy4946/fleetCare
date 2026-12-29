@@ -102,24 +102,32 @@
                         @foreach ($scores as $score)
                             @php $composite = (float) $score->composite_score; @endphp
                             <tr class="hover:bg-slate-50 {{ $score->dispatch_warning ? 'bg-red-50/50' : '' }}">
-                                <td class="whitespace-nowrap px-4 py-3 text-right font-mono text-slate-500">{{ $loop->iteration }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-mono text-slate-500">{{ $score->isRated() ? $loop->iteration : '—' }}</td>
                                 <td class="whitespace-nowrap px-4 py-3">
                                     <a href="{{ route('fleet.driver-scores.show', ['driver' => $score->driver_id, 'period' => $period]) }}"
                                        class="font-semibold text-fleet-700 hover:underline">{{ $driverLabels[$score->driver_id] ?? 'Unknown driver' }}</a>
                                 </td>
                                 <td class="px-4 py-3">
+                                    @if (! $score->isRated())
+                                        <span class="text-slate-500">Not rated</span>
+                                    @else
                                     <div class="flex items-center gap-3">
                                         <div class="h-2 w-28 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
                                             <div class="h-full rounded-full {{ DriverScore::scoreBarColor($composite) }}" style="width: {{ $composite }}%"></div>
                                         </div>
                                         <span class="font-semibold tabular-nums text-slate-900">{{ number_format($composite, 1) }}</span>
                                     </div>
+                                    @endif
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3">
-                                    <span class="inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold {{ $score->grade_badge }}">{{ $score->grade }}</span>
+                                    @if ($score->isRated())
+                                        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold {{ $score->grade_badge }}">{{ $score->grade }}</span>
+                                    @else
+                                        <span class="text-slate-400">—</span>
+                                    @endif
                                 </td>
                                 @foreach (array_keys(DriverScore::COMPONENTS) as $key)
-                                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums {{ $cell($score->component($key)) }}">{{ number_format($score->component($key), 1) }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums {{ $score->isRated() ? $cell($score->component($key)) : 'text-slate-400' }}">{{ $score->isRated() ? number_format($score->component($key), 1) : '—' }}</td>
                                 @endforeach
                                 <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-600">{{ $score->metric('total_trips') }}</td>
                                 <td class="whitespace-nowrap px-4 py-3">

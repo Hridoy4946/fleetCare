@@ -6,12 +6,6 @@
 @section('content')
 <div class="space-y-6 max-w-3xl">
 
-    @if(session('success'))
-    <div class="rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">
-        {{ session('success') }}
-    </div>
-    @endif
-
     {{-- Policy Card --}}
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
         <div class="flex items-start justify-between">
@@ -21,7 +15,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <x-status-badge :value="$policy->computed_status" />
-                @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
                 <a href="{{ route('insurance.edit', $policy) }}"
                    class="px-3 py-1 text-xs bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">Edit</a>
                 @endif
@@ -81,7 +75,7 @@
         @endif
 
         {{-- Action buttons --}}
-        @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+        @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
         <div class="flex gap-3 pt-2 border-t border-slate-100">
             <a href="{{ route('insurance.renew.form', $policy) }}"
                class="px-4 py-2 bg-fleet-600 text-white text-sm rounded-lg font-semibold hover:bg-fleet-700 transition-colors">

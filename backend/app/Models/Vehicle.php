@@ -256,6 +256,14 @@ class Vehicle extends Model
         return $query->where('lifecycle_state', self::LIFECYCLE_IN_MAINTENANCE);
     }
 
+    /** Vehicles the registry lists: the current fleet plus retired ones, which are soft-deleted. */
+    public function scopeInRegistry($query)
+    {
+        return $query->withTrashed()->where(function ($q) {
+            $q->whereNull('deleted_at')->orWhere('lifecycle_state', self::LIFECYCLE_RETIRED);
+        });
+    }
+
     public function scopeRetired($query)
     {
         return $query->where('lifecycle_state', self::LIFECYCLE_RETIRED);
