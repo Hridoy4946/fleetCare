@@ -56,9 +56,11 @@ Route::middleware(['auth'])->group(function () {
     // Dashboard (root redirect)
     // -----------------------------------------------------------------------
     // Drivers have no fleet-wide dashboard; send them to their trips.
-    Route::get('/', fn () => auth()->user()->role === User::ROLE_DRIVER
-        ? redirect()->route('trips.index')
-        : redirect()->route('dashboard'));
+    Route::get('/', fn () => redirect()->route(match (auth()->user()->role) {
+        User::ROLE_DRIVER  => 'trips.index',
+        User::ROLE_FINANCE => 'analytics.cost-per-km',
+        default            => 'dashboard',
+    }));
     // Fleet-wide figures (costs, other drivers' expiry dates) are staff-only.
     Route::get('/dashboard', [AnalyticsController::class, 'index'])->middleware('fleet.operations')->name('dashboard');
 
@@ -240,7 +242,7 @@ Route::get('/parts', fn () => redirect()->route('inventory.index'))->middleware(
 Route::middleware(['auth', 'fleet.operations'])->prefix('imports')->name('imports.')->group(function () {
     Route::get('/',          [ImportController::class, 'index'])->name('index');
     Route::post('/',         [ImportController::class, 'store'])->name('store');
-    Route::get('/template',  [ImportController::class, 'template'])->withoutMiddleware('fleet.operations')->name('template');
+    Route::get('/template',  [ImportController::class, 'template'])->name('template');
 });
 
 // ===========================================================================

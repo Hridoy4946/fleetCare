@@ -12,7 +12,7 @@ class WaybillController extends Controller
     public function download(Trip $trip, WaybillService $waybills): BinaryFileResponse
     {
         $user = auth()->user();
-        $staff = in_array($user?->role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN, User::ROLE_FINANCE], true);
+        $staff = in_array($user?->role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN], true);
         $assignedDriver = $user?->role === User::ROLE_DRIVER
             && (string) $trip->driver?->user_id === (string) $user->getKey();
         abort_unless($user?->is_active && ($staff || $assignedDriver), 403);

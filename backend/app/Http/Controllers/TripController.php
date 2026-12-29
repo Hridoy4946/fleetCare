@@ -41,7 +41,7 @@ class TripController extends Controller
     private function authorizeTripView(Trip $trip): void
     {
         $role = auth()->user()?->role;
-        if (in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN, User::ROLE_FINANCE], true)) return;
+        if (in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN], true)) return;
         if ($role === User::ROLE_DRIVER && (string)($trip->driver?->user_id) === (string)auth()->id()) return;
         abort(403);
     }
@@ -62,7 +62,7 @@ class TripController extends Controller
     public function index(Request $request): View
     {
         $role = auth()->user()?->role;
-        abort_unless(in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN, User::ROLE_FINANCE, User::ROLE_DRIVER], true), 403);
+        abort_unless(in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN, User::ROLE_DRIVER], true), 403);
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(Trip::STATUSES)],
             'vehicle_id' => ['nullable', 'string'],
