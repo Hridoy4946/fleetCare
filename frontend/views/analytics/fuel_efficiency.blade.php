@@ -16,7 +16,7 @@
     </form>
 
     <p class="text-sm text-slate-600">
-        Distance and fuel totals for the selected period. N/A means insufficient data.
+        Distance and fuel totals for the selected period. Distance comes from fuel-log odometer readings, or completed trips for months without them. N/A means insufficient data.
     </p>
 
     <x-data-table :headers="['Vehicle', 'Distance (km)', 'Fuel (litres)', 'Fuel cost (BDT)', 'km/L']">

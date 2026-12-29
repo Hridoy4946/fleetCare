@@ -407,6 +407,45 @@ class TripCostService
     }
 
     /**
+     * Km per vehicle for a date range, by the same rule as fleetCostAnalytics: fuel-log
+     * distance for each month, completed-trip distance only for months with none.
+     *
+     * @param  list<string>  $vehicleIds
+     * @return array<string, float> vehicle id => km
+     */
+    public function vehicleDistances(array $vehicleIds, Carbon $start, Carbon $end): array
+    {
+        if ($vehicleIds === []) {
+            return [];
+        }
+
+        $start = $start->copy()->startOfDay();
+        $end   = $end->copy()->endOfDay();
+        $ids   = $this->cpkIdVariants($vehicleIds);
+        $fuel  = $trips = [];
+
+        foreach ($this->cpkFuel($ids, $start, $end) as [$id, $month, , $km]) {
+            $fuel[$id][$month] = ($fuel[$id][$month] ?? 0.0) + $km;
+        }
+
+        foreach ($this->cpkTripDistances($ids, $start, $end) as [$id, $month, $km]) {
+            $trips[$id][$month] = ($trips[$id][$month] ?? 0.0) + $km;
+        }
+
+        $result = [];
+
+        foreach ($vehicleIds as $id) {
+            $months = array_unique([...array_keys($fuel[$id] ?? []), ...array_keys($trips[$id] ?? [])]);
+            $result[$id] = (float) array_sum(array_map(
+                fn (string $month) => ($fuel[$id][$month] ?? 0.0) > 0 ? $fuel[$id][$month] : ($trips[$id][$month] ?? 0.0),
+                $months,
+            ));
+        }
+
+        return $result;
+    }
+
+    /**
      * Vehicles and departments for the dashboard filters.
      *
      * @return array{vehicles: list<array{vehicle_id: string, plate: string, department: string, retired: bool}>, departments: list<string>}

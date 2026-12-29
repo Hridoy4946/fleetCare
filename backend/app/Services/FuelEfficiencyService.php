@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\FuelLog;
-use App\Models\Trip;
 use App\Models\Vehicle;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
@@ -392,12 +391,12 @@ class FuelEfficiencyService
 
     /**
      * Fuel cost per kilometre for a vehicle: fuel spend divided by the
-     * distance of completed trips in the same period.
+     * distance driven in the same period.
      */
     public function costPerKm(string $vehicleId, ?Carbon $from = null, ?Carbon $to = null): ?float
     {
         $fuelCost = (float) $this->fillsBetween($vehicleId, $from, $to)->sum('cost');
-        $totalKm  = $this->completedTripKm($vehicleId, $from, $to);
+        $totalKm  = $this->distancesKm([$vehicleId], $from, $to)[$vehicleId];
 
         if ($totalKm <= 0 || $fuelCost <= 0) {
             return null;
@@ -413,15 +412,16 @@ class FuelEfficiencyService
      */
     public function fleetEfficiencySummary(?Carbon $from = null, ?Carbon $to = null): Collection
     {
-        $vehicles = Vehicle::all();
+        $vehicles  = Vehicle::all();
+        $distances = $this->distancesKm($vehicles->map(fn (Vehicle $v) => (string) $v->getKey())->all(), $from, $to);
 
-        return $vehicles->map(function (Vehicle $vehicle) use ($from, $to) {
+        return $vehicles->map(function (Vehicle $vehicle) use ($from, $to, $distances) {
             $id = (string) $vehicle->getKey();
 
             $logs          = $this->fillsBetween($id, $from, $to)->get(['liters', 'cost']);
             $totalLitres   = (float) $logs->sum('liters');
             $totalFuelCost = (float) $logs->sum('cost');
-            $totalKm       = $this->completedTripKm($id, $from, $to);
+            $totalKm       = $distances[$id];
 
             return [
                 'vehicle'         => $vehicle,
@@ -449,21 +449,9 @@ class FuelEfficiencyService
         return $query;
     }
 
-    private function completedTripKm(string $vehicleId, ?Carbon $from, ?Carbon $to): float
+    /** Km per vehicle, shared with Fleet Cost & CPK so the reports agree. */
+    private function distancesKm(array $vehicleIds, ?Carbon $from, ?Carbon $to): array
     {
-        $query = Trip::where('vehicle_id', $vehicleId)
-            ->where('status', Trip::STATUS_COMPLETED)
-            ->whereNotNull('start_odometer_km')
-            ->whereNotNull('end_odometer_km');
-
-        if ($from) {
-            $query->where('actual_end_time', '>=', $from->copy()->startOfDay());
-        }
-
-        if ($to) {
-            $query->where('actual_end_time', '<=', $to->copy()->endOfDay());
-        }
-
-        return (float) $query->get()->sum(fn (Trip $trip) => $trip->end_odometer_km - $trip->start_odometer_km);
+        return app(TripCostService::class)->vehicleDistances($vehicleIds, $from ?? Carbon::create(2000), $to ?? now());
     }
 }
