@@ -44,7 +44,7 @@
     {{-- Header + Create button --}}
     <div class="flex items-center justify-between">
         <h2 class="text-sm font-semibold text-slate-700">{{ $policies->total() }} polic{{ $policies->total() === 1 ? 'y' : 'ies' }} found</h2>
-        @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin','super_admin'], true))
+        @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
         <a href="{{ route('insurance.create') }}"
            class="px-4 py-2 bg-fleet-600 text-white rounded-lg text-sm font-semibold hover:bg-fleet-700 transition-colors">
             + New Policy
@@ -90,7 +90,7 @@
             </td>
             <td class="px-4 py-3 space-x-2">
                 <a href="{{ route('insurance.show', $policy) }}" class="text-xs text-fleet-600 hover:underline">View</a>
-                @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin','super_admin'], true))
+                @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
                 <a href="{{ route('insurance.renew.form', $policy) }}" class="text-xs text-green-600 hover:underline">Renew</a>
                 @endif
             </td>
@@ -98,7 +98,10 @@
         @empty
         <tr>
             <td colspan="8" class="px-4 py-8 text-center text-slate-400">
-                No insurance policies found. <a href="{{ route('insurance.create') }}" class="text-fleet-600 hover:underline">Add the first one.</a>
+                No insurance policies found.
+                @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                    <a href="{{ route('insurance.create') }}" class="text-fleet-600 hover:underline">Add the first one.</a>
+                @endif
             </td>
         </tr>
         @endforelse

@@ -190,7 +190,7 @@ class AuditLogController extends Controller
             'IP Address',
             'Before JSON',
             'After JSON',
-        ]);
+        ], ',', '"', '\\');
 
         foreach ($logs as $log) {
             fputcsv($handle, [
@@ -206,7 +206,7 @@ class AuditLogController extends Controller
                 $log->ip_address ?? '',
                 json_encode($log->before_after_payload['before'] ?? null, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 json_encode($log->before_after_payload['after'] ?? null, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            ]);
+            ], ',', '"', '\\');
         }
 
         rewind($handle);

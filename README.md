@@ -198,7 +198,7 @@ Controller  →  Service  →  Model  →  MongoDB
 
 | Service | Responsibility |
 |---|---|
-| `DispatchService` | Validates 8 dispatch eligibility rules before creating a Trip |
+| `DispatchService` | Validates 11 dispatch eligibility rules (plus shift/rest conflicts) before creating a Trip |
 | `MaintenanceThresholdService` | Checks odometer thresholds, advances service intervals |
 | `InsuranceExpiryService` | Monitors vehicle insurance + driver license / medical expiry |
 | `FuelEfficiencyService` | Calculates km/L and cost/km per vehicle and fleet-wide |

@@ -26,7 +26,7 @@
         <a href="{{ route('analytics.expiry-alerts') }}"
            class="flex items-center gap-3 p-4 rounded-lg bg-amber-50 ring-1 ring-amber-200 hover:ring-amber-400 transition">
             <span class="text-2xl font-bold text-amber-700">{{ $alerts['insurance_expiring'] }}</span>
-            <span class="text-sm text-amber-700">Vehicles with expiring insurance</span>
+            <span class="text-sm text-amber-700">{{ $alerts['insurance_expiring'] === 1 ? 'Vehicle' : 'Vehicles' }} with expiring insurance</span>
         </a>
         @endif
 
@@ -34,7 +34,7 @@
         <a href="{{ route('analytics.expiry-alerts') }}"
            class="flex items-center gap-3 p-4 rounded-lg bg-orange-50 ring-1 ring-orange-200 hover:ring-orange-400 transition">
             <span class="text-2xl font-bold text-orange-700">{{ $alerts['license_expiring'] }}</span>
-            <span class="text-sm text-orange-700">Drivers with expiring licenses</span>
+            <span class="text-sm text-orange-700">{{ $alerts['license_expiring'] === 1 ? 'Driver' : 'Drivers' }} with expiring {{ $alerts['license_expiring'] === 1 ? 'license' : 'licenses' }}</span>
         </a>
         @endif
 
@@ -42,15 +42,15 @@
         <a href="{{ route('analytics.expiry-alerts') }}"
            class="flex items-center gap-3 p-4 rounded-lg bg-purple-50 ring-1 ring-purple-200 hover:ring-purple-400 transition">
             <span class="text-2xl font-bold text-purple-700">{{ $alerts['medical_expiring'] }}</span>
-            <span class="text-sm text-purple-700">Drivers with expiring medical clearance</span>
+            <span class="text-sm text-purple-700">{{ $alerts['medical_expiring'] === 1 ? 'Driver' : 'Drivers' }} with expiring medical clearance</span>
         </a>
         @endif
 
         @if($alerts['maintenance_overdue'] > 0)
-        <a href="{{ route('maintenance.index') }}"
+        <a href="{{ route('maintenance-alerts.index') }}"
            class="flex items-center gap-3 p-4 rounded-lg bg-red-50 ring-1 ring-red-200 hover:ring-red-400 transition">
             <span class="text-2xl font-bold text-red-700">{{ $alerts['maintenance_overdue'] }}</span>
-            <span class="text-sm text-red-700">Vehicles overdue for maintenance</span>
+            <span class="text-sm text-red-700">{{ $alerts['maintenance_overdue'] === 1 ? 'Vehicle' : 'Vehicles' }} overdue for maintenance</span>
         </a>
         @endif
 
@@ -83,7 +83,9 @@
     <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200 p-5">
         <div class="flex items-center justify-between mb-4">
             <h3 class="font-semibold text-slate-800">Recent Trip Activity (Last 7 Days)</h3>
+            @if(auth()->user()?->role !== 'maintenance_staff')
             <a href="{{ route('trips.index') }}" class="text-sm text-fleet-600 hover:underline">View all →</a>
+            @endif
         </div>
         <x-data-table :headers="['Plate', 'Driver', 'Route', 'Scheduled', 'Status', 'Cost']">
             @forelse($recentTrips as $trip)

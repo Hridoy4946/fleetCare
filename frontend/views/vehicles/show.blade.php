@@ -12,10 +12,12 @@
             &larr; Back to Vehicle Registry
         </a>
         <div class="flex items-center gap-2">
+            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
             <a href="{{ route('vehicles.edit', $vehicle) }}" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-slate-700 transition">
                 Edit Specifications
             </a>
-            @if($vehicle->isDispatchable())
+            @endif
+            @if($vehicle->isDispatchable() && in_array(auth()->user()?->role, ['fleet_manager','manager','admin'], true))
             <a href="{{ route('trips.dispatch') }}?vehicle_id={{ $vehicle->getKey() }}" class="px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition shadow-sm">
                 + Dispatch Trip
             </a>
@@ -116,6 +118,7 @@
                 <p class="text-xs text-slate-500">Transition vehicle between operational, maintenance, or retired states with required justification</p>
             </div>
 
+            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
             <form method="POST" action="{{ route('vehicles.state', $vehicle) }}" class="space-y-4 pt-2">
                 @csrf
                 @method('PATCH')
@@ -142,6 +145,11 @@
                     Apply State Transition
                 </button>
             </form>
+            @else
+            <p class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3">
+                Read-only access — lifecycle state transitions are restricted to operational staff.
+            </p>
+            @endif
 
             <div class="border-t border-slate-100 pt-3">
                 <span class="text-xs text-slate-400">Current Status Notes:</span>
