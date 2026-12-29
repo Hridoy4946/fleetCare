@@ -143,7 +143,7 @@ class ReindexAssistantKnowledge extends Command
                 'chunk_id'      => 'driver-fuel-and-incidents',
                 'source'        => 'Sprint 3 Feature Notes',
                 'section'       => 'Logging Fuel, Tolls & Incidents',
-                'content'       => 'Drivers can view and submit fuel logs (/fuel-logs and /fleet/fuel-logs), record toll and parking expenses (/fleet/toll-expenses), report safety incidents with optional photo proof (/fleet/incidents), and review their personal safety scorecard (/fleet/driver-scores). Anomaly detection flags refuels whose km/L deviates sharply from the vehicle baseline.',
+                'content'       => 'Drivers can view and submit fuel logs (/fuel-logs and /fleet/fuel-logs), record toll and parking expenses (/fleet/toll-expenses), report safety incidents with at least one photo (/fleet/incidents), and review their personal safety scorecard (/fleet/driver-scores). Anomaly detection flags refuels whose km/L deviates sharply from the vehicle baseline.',
                 'allowed_roles' => array_merge(['driver'], $allOpsWrite),
             ],
 

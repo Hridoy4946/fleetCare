@@ -10,6 +10,7 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\FuelEfficiencyService;
+use App\Services\TripCostService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -141,13 +142,8 @@ class FuelLogController extends Controller
             ->orderBy('plate_number')
             ->get();
 
-        $tripQuery = Trip::query()->where('status', Trip::STATUS_IN_PROGRESS)->orderByDesc('actual_start_time');
-
-        if ($driver) {
-            $tripQuery->where('driver_id', (string) $driver->getKey());
-        }
-
-        $activeTrips = $tripQuery->get();
+        // In progress first, then recently completed, so a late receipt still reaches its trip's cost.
+        $trips = app(TripCostService::class)->allocatableTrips($driver ? (string) $driver->getKey() : null);
 
         $drivers = $isManager
             ? Driver::query()->where('status', Driver::STATUS_ACTIVE)->orderBy('employee_id')->get()
@@ -158,9 +154,9 @@ class FuelLogController extends Controller
             'vehicles'      => $vehicles,
             'drivers'       => $drivers,
             'driverLabels'  => $this->driverLabels($drivers->map(fn (Driver $d) => (string) $d->getKey())),
-            'activeTrips'   => $activeTrips,
+            'trips'         => $trips,
             // A driver on a trip gets that trip's vehicle pre-selected.
-            'currentTrip'   => $driver ? $activeTrips->first() : null,
+            'currentTrip'   => $driver ? $trips->firstWhere('status', Trip::STATUS_IN_PROGRESS) : null,
             'lastOdometers' => $this->fuel->lastOdometers(),
         ]);
     }
