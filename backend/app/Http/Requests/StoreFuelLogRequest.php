@@ -6,6 +6,7 @@ use App\Models\Driver;
 use App\Models\FuelLog;
 use App\Models\Trip;
 use App\Models\Vehicle;
+use App\Services\TripCostService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -120,6 +121,8 @@ class StoreFuelLogRequest extends FormRequest
                         $validator->errors()->add('trip_id', 'The selected trip does not belong to this vehicle.');
                     } elseif ((string) $trip->driver_id !== $driverId) {
                         $validator->errors()->add('trip_id', 'The selected trip was assigned to a different driver.');
+                    } elseif ($error = app(TripCostService::class)->allocationError($trip, $this->isManager() ? null : $driverId)) {
+                        $validator->errors()->add('trip_id', $error);
                     }
                 }
             },

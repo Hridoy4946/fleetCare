@@ -27,14 +27,7 @@ class DriverController extends Controller
         $query = Driver::inRegistry()->with('documents');
 
         if ($search = trim($request->input('search', ''))) {
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('license_number', 'like', "%{$search}%")
-                  ->orWhere('NID', 'like', "%{$search}%")
-                  ->orWhere('employee_id', 'like', "%{$search}%")
-                  ->orWhere('contact_phone', 'like', "%{$search}%");
-            });
+            $query->matching($search);
         }
 
         if ($status = $request->input('status')) {
@@ -109,7 +102,7 @@ class DriverController extends Controller
             'emergency_contact_phone'  => 'nullable|string|max:20',
             'status'                   => 'required|in:' . implode(',', Driver::STATUSES),
             'notes'                    => 'nullable|string|max:1000',
-        ]);
+        ], [], ['NID' => 'NID number']);
 
         $driver = Driver::create($validated);
 
@@ -174,7 +167,7 @@ class DriverController extends Controller
             'emergency_contact_phone'  => 'nullable|string|max:20',
             'status'                   => 'required|in:' . implode(',', Driver::STATUSES),
             'notes'                    => 'nullable|string|max:1000',
-        ]);
+        ], [], ['NID' => 'NID number']);
 
         $before = $driver->toArray();
         $driver->update($validated);

@@ -205,7 +205,7 @@
             <template x-for="(m, idx) in messages" :key="idx">
                 <div :class="m.sender === 'user' ? 'flex justify-end' : 'flex justify-start'">
                     <div :class="m.sender === 'user'
-                            ? 'max-w-[85%] rounded-2xl rounded-br-sm bg-fleet-700 text-white px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line'
+                            ? 'max-w-[85%] rounded-2xl rounded-br-sm bg-fleet-700 text-white px-3.5 py-2.5 text-xs leading-relaxed'
                             : 'max-w-[92%] rounded-2xl rounded-bl-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 px-3.5 py-2.5 text-xs leading-relaxed space-y-2'">
                         <div x-show="m.sender === 'user'" class="whitespace-pre-line" x-text="m.text"></div>
                         <div x-show="m.sender !== 'user'" class="space-y-1" x-html="formatMessage(m.text)"></div>
