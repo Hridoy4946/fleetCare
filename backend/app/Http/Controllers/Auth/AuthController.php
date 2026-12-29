@@ -62,12 +62,11 @@ class AuthController extends Controller
             default             => route('dashboard'),
         };
 
-        // Never restore an old fleet/admin intended URL for an internal client.
-        if (in_array($user->role, ['internal_client', 'client'], true)) {
-            return redirect()->route('bookings.index');
-        }
+        // Always the role's own home page: a remembered address may belong to the
+        // previous user and would greet this one with "access denied".
+        $request->session()->forget('url.intended');
 
-        return redirect()->intended($intended);
+        return redirect($intended);
     }
 
     /** Tell an applicant where their request stands, only if they know its password. */

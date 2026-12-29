@@ -2,12 +2,14 @@
 
 namespace Database\Seeders;
 
+use App\Models\AuditLog;
 use App\Models\ClientBooking;
 use App\Models\Driver;
 use App\Models\DriverDocument;
 use App\Models\DriverShift;
 use App\Models\Incident;
 use App\Models\InsurancePolicy;
+use App\Models\SignupRequest;
 use App\Models\SparePart;
 use App\Models\TelematicsEvent;
 use App\Models\Tire;
@@ -19,6 +21,7 @@ use App\Models\Vendor;
 use App\Models\WorkOrder;
 use App\Services\ClientBookingService;
 use App\Services\DriverScoreService;
+use App\Services\FleetAlertService;
 use App\Services\FuelEfficiencyService;
 use App\Services\InventoryService;
 use App\Services\TireService;
@@ -79,11 +82,14 @@ class DemoStorySeeder extends Seeder
         $this->incidentsAndShifts();
         $this->maintenance();
         $this->documentsAndPolicies();
+        $this->historyAndRequests();
 
         $scores = app(DriverScoreService::class);
         foreach ([2, 1, 0] as $monthsAgo) {
             $scores->recalculateAll(now()->startOfMonth()->subMonths($monthsAgo)->format('Y-m'));
         }
+
+        app(FleetAlertService::class)->refresh();
 
         $this->command?->info('Demo story ready. Every account signs in with the password in this file.');
     }
@@ -227,7 +233,49 @@ class DemoStorySeeder extends Seeder
             'trip_id' => (string) $trip->getKey(), 'vehicle_id' => $trip->vehicle_id, 'driver_id' => $trip->driver_id,
             'type' => $type, 'location_name' => $place, 'amount' => $amount,
             'logged_by' => (string) $this->manager->getKey(), 'logged_at' => $trip->actual_end_time,
+            'receipt_path' => $this->sampleReceipt($place, $amount),
         ]);
+    }
+
+    private function sampleReceipt(string $place, float $amount): string
+    {
+        $pdf = new Dompdf();
+        $pdf->loadHtml('<h1>SAMPLE - demonstration only</h1><p>'.e($place).'<br>BDT '.number_format($amount, 2).'</p>');
+        $pdf->render();
+        $path = TollExpense::RECEIPT_DIR.'/sample-'.Str::uuid().'.pdf';
+        Storage::disk(TollExpense::RECEIPT_DISK)->put($path, $pdf->output());
+
+        return $path;
+    }
+
+    /** A drawn placeholder picture with the word SAMPLE, for incident photos. */
+    private function samplePhoto(string $code): array
+    {
+        $font = [
+            'S' => ['01111', '10000', '01110', '00001', '11110'], 'A' => ['01110', '10001', '11111', '10001', '10001'],
+            'M' => ['10001', '11011', '10101', '10001', '10001'], 'P' => ['11110', '10001', '11110', '10000', '10000'],
+            'L' => ['10000', '10000', '10000', '10000', '11111'], 'E' => ['11111', '10000', '11110', '10000', '11111'],
+        ];
+        $rows = '';
+        for ($y = 0; $y < 300; $y++) {
+            $row = "\0";
+            for ($x = 0; $x < 480; $x++) {
+                $col = intdiv($x - 60, 10);
+                $line = intdiv($y - 125, 10);
+                $letter = $col >= 0 && $col < 36 ? intdiv($col, 6) : -1;
+                $ink = $letter >= 0 && $y >= 125 && $line < 5 && $col % 6 < 5
+                    && $font['SAMPLE'[$letter]][$line][$col % 6] === '1';
+                $row .= $ink ? "\x33\x41\x55" : "\xe2\xe8\xf0";
+            }
+            $rows .= $row;
+        }
+        $chunk = fn (string $type, string $data) => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+        $png = "\x89PNG\r\n\x1a\n".$chunk('IHDR', pack('NNCCCCC', 480, 300, 8, 2, 0, 0, 0))
+            .$chunk('IDAT', gzcompress($rows)).$chunk('IEND', '');
+        $path = Incident::photoDirectory($code).'/sample.png';
+        Storage::disk(Incident::PHOTO_DISK)->put($path, $png);
+
+        return ['path' => $path, 'original_name' => 'sample.png', 'uploaded_at' => now()->toIso8601String()];
     }
 
     /** Six months of delivered trips, each one requested by a client. */
@@ -247,6 +295,7 @@ class DemoStorySeeder extends Seeder
             'suv'    => ['sumon', 'executive', [144, 111, 80, 50, 27, 8]],
             'pickup' => ['rahim', 'field', [138, 104, 73, 44, 20, 5]],
             'car'    => ['jashim', 'sales', [132, 98, 66, 38, 16, 3]],
+            'truck'  => ['kamal', 'operations', [140, 95, 60, 30, 14]],
         ];
         $costs = app(TripCostService::class);
         $n = 0;
@@ -320,9 +369,9 @@ class DemoStorySeeder extends Seeder
         $bookings = app(ClientBookingService::class);
 
         // On the road right now.
-        $route = ['Gulshan Office', 'Savar Distribution Centre', 32, 'Sample delivery', '4 cartons'];
+        $route = ['Gulshan Office', 'Cox\'s Bazar Regional Office', 390, 'Sample delivery', '4 cartons'];
         $start = now()->subHour()->startOfMinute();
-        $end = now()->addHours(3)->startOfMinute();
+        $end = now()->addDay()->setTime(20, 0)->startOfMinute();
         $booking = $this->booking('sales', $route, $start, $end, ClientBooking::STATUS_ASSIGNED);
         $trip = Trip::create([
             'vehicle_id' => (string) $this->vehicles['car']->getKey(),
@@ -336,6 +385,13 @@ class DemoStorySeeder extends Seeder
         ]);
         $this->waybill($trip);
         $booking->forceFill(['trip_id' => (string) $trip->getKey()])->save();
+        foreach ([[55, 23.7925, 90.4078, 24], [40, 23.7461, 90.4742, 41], [25, 23.6850, 90.5550, 52], [10, 23.6238, 90.6500, 47]] as [$ago, $lat, $lng, $speed]) {
+            TelematicsEvent::query()->newModelInstance()->forceFill([
+                'trip_id' => (string) $trip->getKey(), 'vehicle_id' => $trip->vehicle_id, 'driver_id' => $trip->driver_id,
+                'event_type' => 'position', 'source' => 'device', 'recorded_at' => now()->subMinutes($ago),
+                'latitude' => $lat, 'longitude' => $lng, 'speed_kmh' => (float) $speed, 'fuel_percentage' => 62.0 + $ago / 10,
+            ])->save();
+        }
 
         // Assigned for tomorrow, through the same rules the Dispatch page uses.
         $start = now()->addDay()->setTime(9, 0)->startOfMinute();
@@ -374,6 +430,8 @@ class DemoStorySeeder extends Seeder
             ['INC-2026-0001', 'suv', 'sumon', 'near_miss', 'minor', Incident::STATUS_CLOSED, 50, 'Banani Flyover', 'A motorcycle cut in front; the driver braked in time.', ['driver_at_fault' => false, 'closure_note' => 'Dashcam shows the other rider at fault.']],
             ['INC-2026-0002', 'truck', 'alam', 'breakdown', 'moderate', Incident::STATUS_UNDER_INVESTIGATION, 9, 'Cumilla Highway', 'Engine overheated and the truck had to be towed.', null],
             ['INC-2026-0003', 'pickup', 'rahim', 'collision', 'minor', Incident::STATUS_OPEN, 5, 'Narayanganj Depot Gate', 'Rear bumper scraped while reversing.', null],
+            ['INC-2026-0004', 'car', 'jashim', 'near_miss', 'minor', Incident::STATUS_CLOSED, 40, 'Airport Road', 'Sudden lane change by a bus; no contact.', ['driver_at_fault' => false, 'closure_note' => 'No damage. Recorded for awareness.']],
+            ['INC-2026-0005', 'truck', 'kamal', 'breakdown', 'minor', Incident::STATUS_CLOSED, 62, 'Gazipur Chowrasta', 'Flat tyre changed on the roadside.', ['driver_at_fault' => false, 'closure_note' => 'Spare fitted and the trip completed.']],
         ] as [$code, $vehicle, $driver, $category, $severity, $status, $daysAgo, $place, $text, $investigation]) {
             $at = now()->subDays($daysAgo)->setTime(15, 0)->startOfMinute();
             Incident::create(array_filter([
@@ -382,7 +440,7 @@ class DemoStorySeeder extends Seeder
                 'driver_id' => (string) $this->drivers[$driver]->getKey(),
                 'category' => $category, 'severity' => $severity, 'status' => $status,
                 'occurred_at' => $at, 'location' => $place, 'description' => $text,
-                'investigation' => $investigation, 'photos' => [],
+                'investigation' => $investigation, 'photos' => [$this->samplePhoto($code)],
                 'reported_by' => (string) $this->manager->getKey(),
                 'status_history' => $history($status, $at),
             ], fn ($value) => $value !== null));
@@ -392,6 +450,7 @@ class DemoStorySeeder extends Seeder
         foreach ([
             ['alam', DriverShift::DUTY, -12, true], ['sumon', DriverShift::DUTY, -8, true], ['rahim', DriverShift::DUTY, -5, true],
             ['alam', DriverShift::DUTY, 6, false], ['sumon', DriverShift::REST, 5, false], ['rahim', DriverShift::DUTY, 7, false],
+            ['jashim', DriverShift::DUTY, -20, true], ['jashim', DriverShift::DUTY, 6, false], ['kamal', DriverShift::DUTY, -45, true],
         ] as [$driver, $type, $offset, $done]) {
             $start = now()->addDays($offset)->setTime(8, 0)->startOfMinute();
             DriverShift::create([
@@ -401,6 +460,19 @@ class DemoStorySeeder extends Seeder
                 'checked_in_at' => $done ? $start : null,
                 'checked_out_at' => $done ? $start->copy()->addHours(9) : null,
                 'overtime_minutes' => $done ? 60 : 0,
+            ]);
+        }
+
+        // Alam is on duty now (check out after it ends); Rahim can check in during tomorrow's duty.
+        foreach ([
+            ['alam', now()->subHours(3)->startOfHour(), now()->addDay()->setTime(8, 0), true],
+            ['rahim', now()->addDay()->setTime(7, 0), now()->addDay()->setTime(22, 0), false],
+        ] as [$driver, $start, $end, $checkedIn]) {
+            DriverShift::create([
+                'driver_id' => (string) $this->drivers[$driver]->getKey(),
+                'type' => DriverShift::DUTY, 'starts_at' => $start, 'ends_at' => $end,
+                'scheduled_by' => (string) $this->manager->getKey(),
+                'checked_in_at' => $checkedIn ? $start : null, 'checked_out_at' => null, 'overtime_minutes' => 0,
             ]);
         }
     }
@@ -469,9 +541,23 @@ class DemoStorySeeder extends Seeder
             'closure_confirmed' => '1', 'service_interval_days' => 180, 'service_interval_km' => 5000,
         ], $this->mechanic);
 
+        foreach ([
+            ['van', 'body', 'Repaint the sliding door after a scratch.', 6500, 6800, 70, 0],
+            ['suv', 'body', 'Replace a cracked side mirror.', 3200, 3200, 46, 1],
+            ['car', 'spares', 'Supply and fit a new 12V battery.', 8200, 7900, 55, 0],
+            ['pickup', 'spares', 'Replace brake pads.', 4200, 4400, 34, 0],
+        ] as [$vehicle, $vendor, $text, $estimate, $actual, $ago, $lateDays]) {
+            $order($vehicle, WorkOrder::SCOPE_CORRECTIVE, WorkOrder::STATUS_CLOSED, $text, $estimate, $approved + [
+                'vendor_id' => (string) $vendors[$vendor]->getKey(), 'labor_cost' => (float) $actual, 'cost' => (float) $actual,
+                'scheduled_date' => now()->subDays($ago + $lateDays)->startOfDay(), 'completed_date' => now()->subDays($ago)->startOfDay(),
+                'completed_by' => (string) $this->mechanic->getKey(), 'closed_at' => now()->subDays($ago),
+            ]);
+        }
+        $done->fresh()->forceFill(['scheduled_date' => now()->startOfDay()])->save();
+
         $tires = app(TireService::class);
         $serial = 1000;
-        foreach (['van', 'suv'] as $vehicle) {
+        foreach (['van', 'suv', 'pickup', 'car'] as $vehicle) {
             foreach (['Front Left', 'Front Right', 'Rear Left', 'Rear Right', 'Spare'] as $position) {
                 $spare = $position === 'Spare';
                 $tread = $spare ? 2.8 : 7.5;
@@ -489,6 +575,50 @@ class DemoStorySeeder extends Seeder
                 }
             }
         }
+    }
+
+    /** Lifecycle history, one truck due for service, audit entries and requests for the Super Admin. */
+    private function historyAndRequests(): void
+    {
+        $change = fn (string $from, string $to, string $reason, Carbon $at) => [
+            'from_state' => $from, 'to_state' => $to, 'reason' => $reason, 'changed_by_id' => (string) $this->manager->getKey(),
+            'changed_by_name' => $this->manager->name, 'timestamp' => $at->toIso8601String(),
+        ];
+        foreach ($this->vehicles as $key => $vehicle) {
+            $history = [$change('Unregistered', Vehicle::LIFECYCLE_ACTIVE, 'Registered into the fleet', now()->subYears(2))];
+            if ($vehicle->lifecycle_state !== Vehicle::LIFECYCLE_ACTIVE) {
+                $history[] = $change(Vehicle::LIFECYCLE_ACTIVE, $vehicle->lifecycle_state,
+                    $key === 'truck' ? 'Engine overheating: sent to the workshop' : 'Decommissioned from service',
+                    now()->subDays($key === 'truck' ? 6 : 60));
+            }
+            $vehicle->forceFill(['lifecycle_history' => $history])->save();
+            AuditLog::record('vehicle.lifecycle_changed', 'Vehicle', (string) $vehicle->getKey(), null,
+                ['plate_number' => $vehicle->plate_number, 'lifecycle_state' => $vehicle->lifecycle_state]);
+        }
+        $this->vehicles['truck']->forceFill(['next_service_km' => $this->odometer['truck'] - 200])->save();
+
+        foreach ($this->drivers as $driver) {
+            AuditLog::record('driver.documents_verified', 'Driver', (string) $driver->getKey(), null, ['name' => $driver->full_name]);
+        }
+
+        $admin = User::where('email', 'admin@fleetcare.app')->firstOrFail();
+        SignupRequest::create([
+            'name' => 'Nasir Uddin', 'email' => 'nasir.driver@example.com', 'password' => self::PASSWORD,
+            'role' => User::ROLE_DRIVER, 'department' => 'Logistics & Transport', 'contact_phone' => '+8801711000001',
+            'NID' => '19932692518000111', 'license_number' => 'LIC-DHA-2024-77001', 'license_class' => 'Light',
+            'license_expiry' => now()->addYears(2), 'medical_clearance_expiry' => now()->addYear(),
+            'status' => SignupRequest::STATUS_PENDING,
+        ]);
+        SignupRequest::create([
+            'name' => 'Sharmin Nahar', 'email' => 'sharmin.client@example.com', 'password' => self::PASSWORD,
+            'role' => User::ROLE_INTERNAL_CLIENT, 'department' => 'Operations', 'status' => SignupRequest::STATUS_PENDING,
+        ]);
+        SignupRequest::create([
+            'name' => 'Unknown Applicant', 'email' => 'outside.person@example.com', 'password' => self::PASSWORD,
+            'role' => User::ROLE_INTERNAL_CLIENT, 'department' => 'Operations', 'status' => SignupRequest::STATUS_REJECTED,
+            'reviewed_by' => (string) $admin->getKey(), 'reviewed_at' => now()->subDays(4),
+            'rejection_reason' => 'Not a member of the organisation.',
+        ]);
     }
 
     private function documentsAndPolicies(): void
