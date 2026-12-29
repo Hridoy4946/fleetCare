@@ -32,6 +32,15 @@ use Illuminate\Support\Carbon;
  * @property float         $next_service_km
  * @property string        $status_notes
  * @property \Carbon\Carbon $acquisition_date
+ *
+ * Maintenance fields used by Features 10, 11 and 12 (work orders, service
+ * thresholds, tire costs):
+ * @property float         $service_interval_km
+ * @property int           $service_interval_days
+ * @property \Carbon\Carbon $last_service_at
+ * @property \Carbon\Carbon $next_service_at
+ * @property float         $total_maintenance_cost
+ * @property float         $total_tire_cost
  */
 class Vehicle extends Model
 {
@@ -101,6 +110,17 @@ class Vehicle extends Model
         'acquisition_date',
         'status_notes',
         'notes',
+        // Features 10-12: service schedule and posted maintenance/tire costs
+        'service_interval_km',
+        'service_interval_days',
+        'last_service_at',
+        'next_service_at',
+        'last_service_date',
+        'next_service_date',
+        'total_maintenance_cost',
+        'total_tire_cost',
+        'maintenance_cost_total',
+        'documents',
     ];
 
     protected $casts = [
@@ -114,6 +134,17 @@ class Vehicle extends Model
         'acquisition_date'    => 'datetime',
         'lifecycle_history'   => 'array',
         'deleted_at'          => 'datetime',
+        // Features 10-12
+        'service_interval_km'    => 'float',
+        'service_interval_days'  => 'integer',
+        'last_service_at'        => 'datetime',
+        'next_service_at'        => 'datetime',
+        'last_service_date'      => 'datetime',
+        'next_service_date'      => 'datetime',
+        'total_maintenance_cost' => 'float',
+        'total_tire_cost'        => 'float',
+        'maintenance_cost_total' => 'float',
+        'documents'              => 'array',
     ];
 
     // -----------------------------------------------------------------------
@@ -133,6 +164,11 @@ class Vehicle extends Model
     public function fuelLogs(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(FuelLog::class, 'vehicle_id');
+    }
+
+    public function insurancePolicies(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(InsurancePolicy::class, 'vehicle_id');
     }
 
     // -----------------------------------------------------------------------
@@ -220,6 +256,14 @@ class Vehicle extends Model
         return $query->where('lifecycle_state', self::LIFECYCLE_IN_MAINTENANCE);
     }
 
+    /** Vehicles the registry lists: the current fleet plus retired ones, which are soft-deleted. */
+    public function scopeInRegistry($query)
+    {
+        return $query->withTrashed()->where(function ($q) {
+            $q->whereNull('deleted_at')->orWhere('lifecycle_state', self::LIFECYCLE_RETIRED);
+        });
+    }
+
     public function scopeRetired($query)
     {
         return $query->where('lifecycle_state', self::LIFECYCLE_RETIRED);
@@ -228,5 +272,13 @@ class Vehicle extends Model
     public function scopeDepartment($query, string $department)
     {
         return $query->where('department', $department);
+    }
+
+    /**
+     * Scope: vehicles due for service (odometer >= next_service_km). Feature 11.
+     */
+    public function scopeDueForService($query)
+    {
+        return $query->whereColumn('odometer_km', '>=', 'next_service_km');
     }
 }

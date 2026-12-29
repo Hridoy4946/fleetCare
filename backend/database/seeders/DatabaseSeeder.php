@@ -53,6 +53,42 @@ class DatabaseSeeder extends Seeder
             'is_active'  => true,
         ]);
 
+        // Finance demo user (RBAC: read-only access to finance forms)
+        $financeUser = User::firstOrCreate(
+            ['email' => 'finance@fleetcare.app'],
+            [
+                'name'       => 'Nadia Karim',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_FINANCE,
+                'department' => 'Finance & Audit',
+                'is_active'  => true,
+            ]
+        );
+
+        // Client demo user (RBAC: bookings portal access only)
+        $clientUser = User::firstOrCreate(
+            ['email' => 'client@fleetcare.app'],
+            [
+                'name'       => 'Demo Client',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_CLIENT,
+                'department' => 'Operations',
+                'is_active'  => true,
+            ]
+        );
+
+        // Maintenance staff demo user (RBAC: operational work order access)
+        $maintenanceUser = User::firstOrCreate(
+            ['email' => 'maintenance@fleetcare.app'],
+            [
+                'name'       => 'Kamal Uddin',
+                'password'   => Hash::make('password'),
+                'role'       => User::ROLE_MAINTENANCE_STAFF,
+                'department' => 'Operations',
+                'is_active'  => true,
+            ]
+        );
+
         // ===================================================================
         // 2. Feature 1: Fleet Vehicles Across Full Lifecycle States
         // ===================================================================

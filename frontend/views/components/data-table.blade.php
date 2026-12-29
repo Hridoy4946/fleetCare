@@ -1,3 +1,9 @@
+{{-- frontend/views/components/data-table.blade.php
+     Usage:
+       <x-data-table :headers="['Plate', 'Make', 'Status']">
+           <tr>...</tr>
+       </x-data-table>
+--}}
 @props(['headers' => []])
 
 <div class="overflow-hidden rounded-xl shadow-sm ring-1 ring-slate-200 bg-white">
@@ -6,7 +12,8 @@
             <thead class="bg-slate-50">
                 <tr>
                     @foreach($headers as $header)
-                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th scope="col"
+                        class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
                         {{ $header }}
                     </th>
                     @endforeach
@@ -18,4 +25,3 @@
         </table>
     </div>
 </div>
-

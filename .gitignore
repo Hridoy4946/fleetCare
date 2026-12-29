@@ -26,3 +26,5 @@ composer.phar
 powershell.bat
 powershell.cmd
 
+/public/build/
+/bootstrap/cache/*.php

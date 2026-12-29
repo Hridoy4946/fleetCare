@@ -14,17 +14,6 @@
         <a href="{{ route('vehicles.index') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">&larr; Back to Registry</a>
     </div>
 
-    @if($errors->any())
-    <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 text-sm">
-        <p class="font-semibold mb-1">Please correct the following errors:</p>
-        <ul class="list-disc list-inside text-xs space-y-0.5">
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-    @endif
-
     <form method="POST" action="{{ route('vehicles.store') }}" class="space-y-6">
         @csrf
 
@@ -157,6 +146,8 @@
                           class="w-full border border-slate-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-fleet-500 focus:outline-none">{{ old('notes') }}</textarea>
             </div>
         </div>
+
+        @include('vehicles.partials.service-schedule')
 
         <div class="flex items-center justify-end gap-3 pt-2">
             <a href="{{ route('vehicles.index') }}" class="px-5 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-800">Cancel</a>

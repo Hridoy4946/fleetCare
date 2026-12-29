@@ -1,4 +1,4 @@
-@props(['value', 'label' => '', 'color' => 'blue'])
+@props(['value', 'label' => '', 'icon' => null, 'color' => 'blue', 'subtext' => null])
 
 @php
 $colorMap = [
@@ -13,7 +13,18 @@ $ringClass = $colorMap[$color] ?? $colorMap['blue'];
 @endphp
 
 <div class="bg-white rounded-xl shadow-sm ring-1 {{ $ringClass }} p-5">
-    <p class="text-xs font-semibold uppercase tracking-widest opacity-70">{{ $label }}</p>
-    <p class="mt-1.5 text-3xl font-bold">{{ $value }}</p>
+    <div class="flex items-start justify-between">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest opacity-70">{{ $label }}</p>
+            <p class="mt-1.5 text-3xl font-bold">{{ $value }}</p>
+            @if($subtext)
+            <p class="mt-1 text-xs opacity-60">{{ $subtext }}</p>
+            @endif
+        </div>
+        @if($icon)
+        <div class="p-2 rounded-lg opacity-20 scale-150">
+            {!! $icon !!}
+        </div>
+        @endif
+    </div>
 </div>
-

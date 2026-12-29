@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Vehicle;
+use App\Services\DispatchService;
+use App\Services\MaintenanceThresholdService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,12 +20,20 @@ use Illuminate\View\View;
 class VehicleController extends Controller
 {
     /**
+     * Feature 11 (Maintenance Alert & Mileage Threshold Engine) is consulted
+     * so the registry can highlight overdue vehicles and refresh alerts.
+     */
+    public function __construct(
+        protected MaintenanceThresholdService $maintenanceService
+    ) {}
+
+    /**
      * Display a listing of vehicles with search, filters, and KPI summary.
      * GET /vehicles
      */
     public function index(Request $request): View
     {
-        $query = Vehicle::query();
+        $query = Vehicle::inRegistry();
 
         // Search by plate, make, model, or engine
         if ($search = trim($request->input('search', ''))) {
@@ -55,16 +65,29 @@ class VehicleController extends Controller
 
         // KPI Counts for quick tabs
         $stats = [
-            'total'          => Vehicle::count(),
+            'total'          => Vehicle::inRegistry()->count(),
             'active'         => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_ACTIVE)->count(),
             'in_maintenance' => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_IN_MAINTENANCE)->count(),
-            'retired'        => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_RETIRED)->count(),
+            'retired'        => Vehicle::inRegistry()->where('lifecycle_state', Vehicle::LIFECYCLE_RETIRED)->count(),
         ];
 
         $departments  = Vehicle::DEPARTMENTS;
         $vehicleTypes = Vehicle::VEHICLE_TYPES;
 
-        return view('vehicles.index', compact('vehicles', 'stats', 'departments', 'vehicleTypes'));
+        // Feature 11: surface overdue maintenance inline on the registry
+        $overdueIds = $this->maintenanceService
+            ->getOverdueVehicles()
+            ->pluck('_id')
+            ->map(fn ($id) => (string) $id)
+            ->toArray();
+
+        // Same vehicle rules dispatch enforces, keyed by vehicle id.
+        $dispatch = app(DispatchService::class);
+        $blockers = $vehicles->getCollection()
+            ->mapWithKeys(fn (Vehicle $v) => [(string) $v->getKey() => $dispatch->vehicleBlockers($v)])
+            ->all();
+
+        return view('vehicles.index', compact('vehicles', 'stats', 'departments', 'vehicleTypes', 'overdueIds', 'blockers'));
     }
 
     /**
@@ -104,6 +127,12 @@ class VehicleController extends Controller
             'insurance_expiry'    => 'nullable|date',
             'registration_expiry' => 'nullable|date',
             'next_service_km'     => 'nullable|numeric|min:0',
+            // Feature 11: service schedule by mileage and time
+            'last_service_km'       => 'nullable|numeric|min:0',
+            'service_interval_km'   => 'nullable|numeric|min:1',
+            'service_interval_days' => 'nullable|integer|min:1|max:3650',
+            'last_service_at'       => 'nullable|date',
+            'next_service_at'       => 'nullable|date',
             'notes'               => 'nullable|string|max:1000',
         ]);
 
@@ -123,6 +152,7 @@ class VehicleController extends Controller
         ];
 
         $vehicle = Vehicle::create($validated);
+        $this->maintenanceService->scanVehicle($vehicle);
 
         if (class_exists(AuditLog::class)) {
             AuditLog::record(
@@ -145,9 +175,17 @@ class VehicleController extends Controller
     public function show(Vehicle $vehicle): View
     {
         $recentTrips    = $vehicle->trips()->orderByDesc('scheduled_time')->limit(5)->get();
-        $openWorkOrders = $vehicle->workOrders()->whereIn('status', ['Approved', 'In Progress'])->get();
+        $openWorkOrders = $vehicle->workOrders()->whereIn('status', ['Approved', 'Assigned to Vendor', 'In Progress'])->get();
 
-        return view('vehicles.show', compact('vehicle', 'recentTrips', 'openWorkOrders'));
+        // Feature 11: mileage and date thresholds, the same rules dispatch uses
+        $maintenanceState     = $this->maintenanceService->evaluate($vehicle);
+        $maintenanceDue       = $maintenanceState['due'] || $maintenanceState['blocked'];
+        $approachingThreshold = $maintenanceState['warning'];
+        $maintenanceMessages  = array_slice($maintenanceState['messages'], 0, 1); // most severe reason first
+
+        $dispatchBlockers     = app(DispatchService::class)->vehicleBlockers($vehicle);
+
+        return view('vehicles.show', compact('vehicle', 'recentTrips', 'openWorkOrders', 'maintenanceDue', 'approachingThreshold', 'maintenanceMessages', 'dispatchBlockers'));
     }
 
     /**
@@ -186,6 +224,12 @@ class VehicleController extends Controller
             'insurance_expiry'    => 'nullable|date',
             'registration_expiry' => 'nullable|date',
             'next_service_km'     => 'nullable|numeric|min:0',
+            // Feature 11: service schedule by mileage and time
+            'last_service_km'       => 'nullable|numeric|min:0',
+            'service_interval_km'   => 'nullable|numeric|min:1',
+            'service_interval_days' => 'nullable|integer|min:1|max:3650',
+            'last_service_at'       => 'nullable|date',
+            'next_service_at'       => 'nullable|date',
             'notes'               => 'nullable|string|max:1000',
         ]);
 
@@ -193,6 +237,7 @@ class VehicleController extends Controller
         $before = $vehicle->toArray();
 
         $vehicle->update($validated);
+        $this->maintenanceService->scanVehicle($vehicle->fresh());
 
         if (class_exists(AuditLog::class)) {
             AuditLog::record(

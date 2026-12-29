@@ -77,6 +77,20 @@ class Driver extends Model
         'notes',
     ];
 
+    /** Connect a driver profile to an existing driver login that uses the same email. */
+    protected static function booted(): void
+    {
+        static::saving(function (Driver $driver): void {
+            if ($driver->user_id || ! $driver->email) {
+                return;
+            }
+            $user = User::where('email', strtolower(trim($driver->email)))->where('role', User::ROLE_DRIVER)->first();
+            if ($user && ! static::where('user_id', (string) $user->getKey())->exists()) {
+                $driver->user_id = (string) $user->getKey();
+            }
+        });
+    }
+
     protected $casts = [
         'license_expiry'           => 'datetime',
         'medical_clearance_expiry' => 'datetime',
@@ -168,6 +182,14 @@ class Driver extends Model
     }
 
     /**
+     * Backward-compatible alias used by older staging code.
+     */
+    public function isEligible(): bool
+    {
+        return $this->isEligibleForDispatch();
+    }
+
+    /**
      * List all reasons blocking this driver from dispatch.
      */
     public function getComplianceIssues(): array
@@ -221,6 +243,14 @@ class Driver extends Model
     // -----------------------------------------------------------------------
     // Scopes
     // -----------------------------------------------------------------------
+
+    /** Drivers the roster lists: current drivers plus retired ones, which are soft-deleted. */
+    public function scopeInRegistry($query)
+    {
+        return $query->withTrashed()->where(function ($q) {
+            $q->whereNull('deleted_at')->orWhere('status', self::STATUS_RETIRED);
+        });
+    }
 
     public function scopeActive($query)
     {

@@ -95,15 +95,15 @@ class DriverDocumentController extends Controller
      * Download or view a stored compliance document.
      * GET /drivers/{driver}/documents/{document}/download
      */
-    public function download(Driver $driver, DriverDocument $document): StreamedResponse|BinaryFileResponse
+    public function download(Driver $driver, DriverDocument $document): StreamedResponse|BinaryFileResponse|RedirectResponse
     {
         // Verify document belongs to driver
         if ((string) $document->driver_id !== (string) $driver->getKey()) {
             abort(403, 'Unauthorized access to document.');
         }
 
-        if (! Storage::disk('local')->exists($document->file_path)) {
-            return back()->with('error', 'File not found on storage disk.');
+        if (! $document->file_path || ! Storage::disk('local')->exists($document->file_path)) {
+            return back()->with('error', 'No file is stored for this document. Upload it again to download it.');
         }
 
         return Storage::disk('local')->download($document->file_path, $document->file_name);
@@ -119,7 +119,7 @@ class DriverDocumentController extends Controller
             abort(403, 'Unauthorized.');
         }
 
-        if (Storage::disk('local')->exists($document->file_path)) {
+        if ($document->file_path && Storage::disk('local')->exists($document->file_path)) {
             Storage::disk('local')->delete($document->file_path);
         }
 

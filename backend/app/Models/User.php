@@ -2,29 +2,46 @@
 
 namespace App\Models;
 
-use MongoDB\Laravel\Eloquent\Model;
+use MongoDB\Laravel\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Auth\Authenticatable;
-use Illuminate\Foundation\Auth\Access\Authorizable;
-use Illuminate\Auth\Passwords\CanResetPassword;
-use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
-use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
-use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
 
-class User extends Model implements AuthenticatableContract, AuthorizableContract, CanResetPasswordContract
+/**
+ * FleetCare — User Model
+ *
+ * System user (all roles share this model).
+ * Role authorization is enforced through Gates and Policies.
+ */
+class User extends Authenticatable
 {
-    use HasFactory, Notifiable, Authenticatable, Authorizable, CanResetPassword;
+    use HasFactory, Notifiable;
 
     protected $connection = 'mongodb';
+
     protected $table = 'users';
 
-    // Define Role Constants matching your seeders
+    // User roles
     public const ROLE_SUPER_ADMIN = 'super_admin';
-    public const ROLE_ADMIN = 'admin';
     public const ROLE_FLEET_MANAGER = 'fleet_manager';
-    public const ROLE_MANAGER = 'manager';
     public const ROLE_DRIVER = 'driver';
+    public const ROLE_MAINTENANCE_STAFF = 'maintenance_staff';
+    public const ROLE_FINANCE = 'finance';
+    public const ROLE_INTERNAL_CLIENT = 'internal_client';
+    public const ROLE_CLIENT = 'client';
+
+    // Legacy aliases kept from the main branch User model
+    public const ROLE_ADMIN = 'admin';
+    public const ROLE_MANAGER = 'manager';
+
+    public const ROLES = [
+        self::ROLE_SUPER_ADMIN,
+        self::ROLE_FLEET_MANAGER,
+        self::ROLE_DRIVER,
+        self::ROLE_MAINTENANCE_STAFF,
+        self::ROLE_FINANCE,
+        self::ROLE_INTERNAL_CLIENT,
+        self::ROLE_CLIENT,
+    ];
 
     protected $fillable = [
         'name',
@@ -40,12 +57,23 @@ class User extends Model implements AuthenticatableContract, AuthorizableContrac
         'remember_token',
     ];
 
-    protected function casts(): array
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'is_active' => 'boolean',
+        'password' => 'hashed',
+    ];
+
+    /** Fleet Manager powers; the Super Admin holds them too. */
+    public function managesFleet(): bool
     {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-            'is_active' => 'boolean',
-        ];
+        return in_array($this->role, [self::ROLE_SUPER_ADMIN, self::ROLE_FLEET_MANAGER], true);
+    }
+
+    /**
+     * Driver profile linked to this user.
+     */
+    public function driverProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Driver::class, 'user_id');
     }
 }

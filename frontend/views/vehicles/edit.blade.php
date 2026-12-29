@@ -14,17 +14,6 @@
         <a href="{{ route('vehicles.show', $vehicle) }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">&larr; Back to Details</a>
     </div>
 
-    @if($errors->any())
-    <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 text-sm">
-        <p class="font-semibold mb-1">Please fix the following validation errors:</p>
-        <ul class="list-disc list-inside text-xs space-y-0.5">
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-    @endif
-
     <form method="POST" action="{{ route('vehicles.update', $vehicle) }}" class="space-y-6">
         @csrf
         @method('PUT')
@@ -152,6 +141,8 @@
                 <textarea name="notes" rows="2" class="w-full border border-slate-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-fleet-500 focus:outline-none">{{ old('notes', $vehicle->notes) }}</textarea>
             </div>
         </div>
+
+        @include('vehicles.partials.service-schedule')
 
         <div class="flex items-center justify-between pt-2">
             {{-- Separate delete / retire form trigger --}}
