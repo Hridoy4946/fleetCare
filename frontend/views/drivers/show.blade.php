@@ -209,7 +209,7 @@
                                         </div>
                                         <div>
                                             <span class="font-bold text-slate-800">{{ $doc->document_type }}</span>
-                                            <span class="block text-[10px] text-slate-400">{{ $doc->file_name }} ({{ number_format($doc->file_size / 1024, 0) }} KB)</span>
+                                            <span class="block text-[10px] text-slate-400">{{ $doc->file_path ? $doc->file_name.' ('.number_format($doc->file_size / 1024, 0).' KB)' : 'No file attached' }}</span>
                                         </div>
                                     </div>
                                 </td>
@@ -239,11 +239,13 @@
 
                                 <td class="py-3 px-3 text-right">
                                     <div class="flex items-center justify-end gap-1.5">
+                                        @if($doc->file_path)
                                         <a href="{{ route('drivers.documents.download', [$driver, $doc]) }}"
                                            title="Download Document"
                                            class="px-2 py-1 text-xs font-medium text-fleet-700 hover:bg-fleet-50 rounded transition">
                                             Download
                                         </a>
+                                        @endif
 
                                         @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true) && ! $driver->trashed())
                                         <form method="POST" action="{{ route('drivers.documents.destroy', [$driver, $doc]) }}"

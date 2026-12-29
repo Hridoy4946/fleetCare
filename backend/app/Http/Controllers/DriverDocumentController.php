@@ -102,8 +102,8 @@ class DriverDocumentController extends Controller
             abort(403, 'Unauthorized access to document.');
         }
 
-        if (! Storage::disk('local')->exists($document->file_path)) {
-            return back()->with('error', 'File not found on storage disk.');
+        if (! $document->file_path || ! Storage::disk('local')->exists($document->file_path)) {
+            return back()->with('error', 'No file is stored for this document. Upload it again to download it.');
         }
 
         return Storage::disk('local')->download($document->file_path, $document->file_name);
@@ -119,7 +119,7 @@ class DriverDocumentController extends Controller
             abort(403, 'Unauthorized.');
         }
 
-        if (Storage::disk('local')->exists($document->file_path)) {
+        if ($document->file_path && Storage::disk('local')->exists($document->file_path)) {
             Storage::disk('local')->delete($document->file_path);
         }
 

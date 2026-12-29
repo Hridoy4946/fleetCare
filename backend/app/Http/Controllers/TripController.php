@@ -291,6 +291,10 @@ class TripController extends Controller
             }
 
             if ($next === Trip::STATUS_IN_PROGRESS) {
+                $scheduled = $current->scheduled_time?->copy()->setTimezone(config('app.timezone'));
+                if ($scheduled?->copy()->startOfDay()->isFuture()) {
+                    throw ValidationException::withMessages(['status' => 'This trip is scheduled for '.$scheduled->format('d M Y').'. It cannot be started before that day.']);
+                }
                 $driverBusy = Trip::where('driver_id', $current->driver_id)->where('status', Trip::STATUS_IN_PROGRESS)->exists();
                 $vehicleBusy = Trip::where('vehicle_id', $current->vehicle_id)->where('status', Trip::STATUS_IN_PROGRESS)->exists();
                 if ($driverBusy || $vehicleBusy) {

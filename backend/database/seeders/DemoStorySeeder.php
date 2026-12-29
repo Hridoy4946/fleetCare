@@ -26,9 +26,11 @@ use App\Services\TripCostService;
 use App\Services\WaybillService;
 use App\Services\WorkOrderClosureService;
 use App\Services\WorkOrderInventoryService;
+use Dompdf\Dompdf;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -162,20 +164,48 @@ class DemoStorySeeder extends Seeder
     private function booking(string $client, array $route, Carbon $start, Carbon $end, string $status, array $extra = []): ClientBooking
     {
         $user = $this->clients[$client];
-        $events = [['event' => 'Requested', 'detail' => 'Transport requested', 'at' => $start->copy()->subDays(3)->toIso8601String(), 'actor_id' => (string) $user->getKey()]];
+        // Bookings for coming days were still asked for and approved in the past.
+        $requestedAt = $start->copy()->subDays(3)->min(now()->subDays(2));
+        $approvedAt = $start->copy()->subDays(2)->min(now()->subDay());
+        $events = [['event' => 'Requested', 'detail' => 'Transport requested', 'at' => $requestedAt->toIso8601String(), 'actor_id' => (string) $user->getKey()]];
 
         if (in_array($status, [ClientBooking::STATUS_APPROVED, ClientBooking::STATUS_ASSIGNED], true)) {
-            $events[] = ['event' => 'Approved', 'detail' => null, 'at' => $start->copy()->subDays(2)->toIso8601String(), 'actor_id' => (string) $this->manager->getKey()];
-            $extra += ['reviewed_by' => (string) $this->manager->getKey(), 'reviewed_at' => $start->copy()->subDays(2)];
+            $events[] = ['event' => 'Approved', 'detail' => null, 'at' => $approvedAt->toIso8601String(), 'actor_id' => (string) $this->manager->getKey()];
+            $extra += ['reviewed_by' => (string) $this->manager->getKey(), 'reviewed_at' => $approvedAt];
         }
 
-        return ClientBooking::create($extra + [
+        $booking = ClientBooking::create($extra + [
             'client_id' => (string) $user->getKey(), 'department' => $user->department,
             'pickup_location' => $route[0], 'dropoff_location' => $route[1], 'purpose' => $route[3],
             'load_size' => $route[4], 'passenger_count' => 2, 'contact_phone' => '+8801800000000',
             'requested_start' => $start, 'requested_end' => $end,
             'status' => $status, 'status_history' => $events,
         ]);
+        $booking->forceFill(['created_at' => $requestedAt])->save();
+
+        return $booking;
+    }
+
+    /** Same waybill the Dispatch page issues, including the downloadable PDF. */
+    private function waybill(Trip $trip): void
+    {
+        $waybills = app(WaybillService::class);
+        $trip->forceFill(['waybill' => $waybills->snapshot($trip)])->save();
+        $waybills->generate($trip);
+    }
+
+    /** A clearly marked placeholder file, so the document vault has something to download. */
+    private function sampleFile(Driver $driver, string $type, string $number): array
+    {
+        $pdf = new Dompdf();
+        $pdf->loadHtml('<h1>SAMPLE - demonstration only</h1><p>'.e($type).'<br>'.e($driver->full_name).'<br>'.e($number).'</p>');
+        $pdf->render();
+        $content = $pdf->output();
+        $name = 'sample-'.Str::slug($type).'.pdf';
+        $path = 'driver_vault/'.$driver->getKey().'/'.$name;
+        Storage::disk('local')->put($path, $content);
+
+        return ['file_path' => $path, 'file_name' => $name, 'file_size' => strlen($content), 'mime_type' => 'application/pdf'];
     }
 
     private function fill(string $vehicle, string $driver, float $litres, Carbon $at, ?string $tripId = null): void
@@ -218,7 +248,6 @@ class DemoStorySeeder extends Seeder
             'pickup' => ['rahim', 'field', [138, 104, 73, 44, 20, 5]],
             'car'    => ['jashim', 'sales', [132, 98, 66, 38, 16, 3]],
         ];
-        $waybills = app(WaybillService::class);
         $costs = app(TripCostService::class);
         $n = 0;
 
@@ -245,7 +274,7 @@ class DemoStorySeeder extends Seeder
                     'start_odometer_km' => $this->odometer[$vehicle],
                     'end_odometer_km' => $this->odometer[$vehicle] += $km,
                 ]);
-                $trip->forceFill(['waybill' => $waybills->snapshot($trip)])->save();
+                $this->waybill($trip);
 
                 $history = $booking->status_history;
                 $history[] = ['event' => 'Scheduled', 'detail' => 'Vehicle and driver assigned', 'at' => $start->copy()->subDay()->toIso8601String(), 'actor_id' => (string) $this->manager->getKey()];
@@ -289,7 +318,6 @@ class DemoStorySeeder extends Seeder
     private function currentAndUpcomingBookings(): void
     {
         $bookings = app(ClientBookingService::class);
-        $waybills = app(WaybillService::class);
 
         // On the road right now.
         $route = ['Gulshan Office', 'Savar Distribution Centre', 32, 'Sample delivery', '4 cartons'];
@@ -306,11 +334,11 @@ class DemoStorySeeder extends Seeder
             'scheduled_time' => $start, 'scheduled_end_time' => $end, 'actual_start_time' => $start,
             'start_odometer_km' => $this->odometer['car'],
         ]);
-        $trip->forceFill(['waybill' => $waybills->snapshot($trip)])->save();
+        $this->waybill($trip);
         $booking->forceFill(['trip_id' => (string) $trip->getKey()])->save();
 
-        // Assigned for the day after tomorrow, through the same rules the Dispatch page uses.
-        $start = now()->addDays(2)->setTime(9, 0)->startOfMinute();
+        // Assigned for tomorrow, through the same rules the Dispatch page uses.
+        $start = now()->addDay()->setTime(9, 0)->startOfMinute();
         $booking = $this->booking('executive', ['Dhaka Head Office', 'Hazrat Shahjalal Airport', 18, 'Guest airport pickup', '2 passengers'],
             $start, $start->copy()->addHours(4), ClientBooking::STATUS_APPROVED);
         $bookings->dispatchApprovedBooking($booking, [
@@ -319,6 +347,7 @@ class DemoStorySeeder extends Seeder
             'scheduled_time' => $start, 'scheduled_end_time' => $start->copy()->addHours(3),
             'route_details' => ['distance_km' => 18],
         ]);
+        app(WaybillService::class)->generate(Trip::where('client_booking_id', (string) $booking->getKey())->firstOrFail());
 
         // Approved and waiting: assign a vehicle and driver to this one during the demonstration.
         $start = now()->addDays(3)->setTime(9, 0)->startOfMinute();
@@ -479,7 +508,7 @@ class DemoStorySeeder extends Seeder
                         default => DriverDocument::STATUS_VALID,
                     },
                     'verified_by' => $this->manager->name, 'verified_at' => now()->subMonth(),
-                ]);
+                ] + $this->sampleFile($driver, $type, $number));
             }
         }
 

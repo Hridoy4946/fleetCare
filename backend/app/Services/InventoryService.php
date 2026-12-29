@@ -23,9 +23,9 @@ class InventoryService
             && in_array($actor->role, [
                 'super_admin',
                 'fleet_manager',
+                'maintenance_staff',
                 'manager',
                 'admin',
-
             ], true),
             403
         );
