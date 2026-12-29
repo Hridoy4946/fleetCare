@@ -112,15 +112,15 @@
                 @endif
             </td>
             <td class="px-4 py-3">
-                @if($vehicle->isDispatchable())
+                @if(empty($blockers[(string) $vehicle->getKey()]))
                     <span class="inline-flex items-center text-xs font-medium text-emerald-700">
                         <svg class="w-4 h-4 mr-1 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         Eligible
                     </span>
                 @else
-                    <span class="inline-flex items-center text-xs font-medium text-red-600" title="{{ $vehicle->lifecycle_state !== 'Active' ? 'Blocked: Vehicle is ' . $vehicle->lifecycle_state : 'Blocked: Insurance expired' }}">
+                    <span class="inline-flex items-center text-xs font-medium text-red-600" title="{{ implode(' ', $blockers[(string) $vehicle->getKey()]) }}">
                         <svg class="w-4 h-4 mr-1 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        Blocked ({{ $vehicle->lifecycle_state }})
+                        Blocked{{ $vehicle->lifecycle_state !== 'Active' ? ' ('.$vehicle->lifecycle_state.')' : '' }}
                     </span>
                 @endif
             </td>

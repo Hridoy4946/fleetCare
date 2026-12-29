@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Vehicle;
+use App\Services\DispatchService;
 use App\Services\MaintenanceThresholdService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,7 +81,13 @@ class VehicleController extends Controller
             ->map(fn ($id) => (string) $id)
             ->toArray();
 
-        return view('vehicles.index', compact('vehicles', 'stats', 'departments', 'vehicleTypes', 'overdueIds'));
+        // Same vehicle rules dispatch enforces, keyed by vehicle id.
+        $dispatch = app(DispatchService::class);
+        $blockers = $vehicles->getCollection()
+            ->mapWithKeys(fn (Vehicle $v) => [(string) $v->getKey() => $dispatch->vehicleBlockers($v)])
+            ->all();
+
+        return view('vehicles.index', compact('vehicles', 'stats', 'departments', 'vehicleTypes', 'overdueIds', 'blockers'));
     }
 
     /**
@@ -176,7 +183,9 @@ class VehicleController extends Controller
         $approachingThreshold = $maintenanceState['warning'];
         $maintenanceMessages  = array_slice($maintenanceState['messages'], 0, 1); // most severe reason first
 
-        return view('vehicles.show', compact('vehicle', 'recentTrips', 'openWorkOrders', 'maintenanceDue', 'approachingThreshold', 'maintenanceMessages'));
+        $dispatchBlockers     = app(DispatchService::class)->vehicleBlockers($vehicle);
+
+        return view('vehicles.show', compact('vehicle', 'recentTrips', 'openWorkOrders', 'maintenanceDue', 'approachingThreshold', 'maintenanceMessages', 'dispatchBlockers'));
     }
 
     /**
