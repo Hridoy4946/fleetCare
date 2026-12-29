@@ -24,7 +24,13 @@
                     </td>
                     <td class="px-4 py-3">
                         <div class="font-semibold">{{ $item->roleLabel() }}</div>
+                        @if($item->role === 'driver' && $item->license_number)
+                        <div class="text-xs text-slate-500">Licence {{ $item->license_number }} ({{ $item->license_class }}), valid to {{ $item->license_expiry?->format('d M Y') }}</div>
+                        <div class="text-xs text-slate-500">Medical valid to {{ $item->medical_clearance_expiry?->format('d M Y') }}</div>
+                        <div class="text-xs text-slate-500">NID {{ $item->NID }} · {{ $item->contact_phone }}</div>
+                        @else
                         <div class="text-xs text-slate-500">{{ $item->department }}</div>
+                        @endif
                     </td>
                     <td class="px-4 py-3">
                         <div class="flex flex-col items-start gap-2">

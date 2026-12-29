@@ -42,6 +42,24 @@ class SignupRequestController extends Controller
             if (User::where('email', $current->email)->exists()) {
                 return 'An account with this email already exists. Reject this request.';
             }
+            if (! array_key_exists($current->role, SignupRequest::REQUESTABLE_ROLES)) {
+                return 'Only Driver and Client accounts can be approved here. Reject this request.';
+            }
+
+            // A driver needs a profile: the Fleet Manager's earlier one, or a new one from the request.
+            $profile = null;
+            if ($current->role === User::ROLE_DRIVER) {
+                $profile = Driver::where('email', $current->email)->whereNull('user_id')->first();
+                if (! $profile) {
+                    if (! $current->license_number) {
+                        return 'This request has no licence details. Reject it and ask them to sign up again.';
+                    }
+                    if (Driver::withTrashed()->where('NID', $current->NID)->exists()
+                        || Driver::withTrashed()->where('license_number', $current->license_number)->exists()) {
+                        return 'A driver with this NID or licence number already exists. Reject this request.';
+                    }
+                }
+            }
 
             $user = User::create([
                 'name'       => $current->name,
@@ -52,10 +70,26 @@ class SignupRequestController extends Controller
                 'is_active'  => true,
             ]);
 
-            // Link a driver profile the Fleet Manager created earlier with this email.
-            if ($user->role === User::ROLE_DRIVER) {
-                Driver::where('email', $user->email)->whereNull('user_id')->first()
-                    ?->forceFill(['user_id' => (string) $user->getKey()])->save();
+            if ($profile) {
+                $profile->forceFill(['user_id' => (string) $user->getKey()])->save();
+            } elseif ($user->role === User::ROLE_DRIVER) {
+                $words = preg_split('/\s+/', trim($current->name));
+                $last  = count($words) > 1 ? array_pop($words) : '';
+
+                Driver::create([
+                    'user_id'                  => (string) $user->getKey(),
+                    'employee_id'              => 'EMP-DRV-'.strtoupper(substr((string) $user->getKey(), -6)),
+                    'first_name'               => implode(' ', $words),
+                    'last_name'                => $last,
+                    'email'                    => $user->email,
+                    'contact_phone'            => $current->contact_phone,
+                    'NID'                      => $current->NID,
+                    'license_number'           => $current->license_number,
+                    'license_class'            => $current->license_class,
+                    'license_expiry'           => $current->license_expiry,
+                    'medical_clearance_expiry' => $current->medical_clearance_expiry,
+                    'status'                   => Driver::STATUS_ACTIVE,
+                ]);
             }
 
             $current->update([

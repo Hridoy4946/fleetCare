@@ -15,29 +15,30 @@ class SignupRequest extends Model
     public const STATUS_APPROVED = 'Approved';
     public const STATUS_REJECTED = 'Rejected';
 
-    /** Roles a visitor may ask for. Super Admin can never be requested. */
+    /** Roles a visitor may ask for. Staff accounts are issued by the system, never requested. */
     public const REQUESTABLE_ROLES = [
-        User::ROLE_FLEET_MANAGER     => 'Fleet Manager',
-        User::ROLE_MAINTENANCE_STAFF => 'Maintenance Staff',
-        User::ROLE_FINANCE           => 'Finance',
-        User::ROLE_DRIVER            => 'Driver',
-        User::ROLE_INTERNAL_CLIENT   => 'Client',
+        User::ROLE_DRIVER          => 'Driver',
+        User::ROLE_INTERNAL_CLIENT => 'Client',
     ];
 
     protected $fillable = [
         'name', 'email', 'password', 'role', 'department',
+        // Drivers only: copied into the driver profile on approval.
+        'contact_phone', 'NID', 'license_number', 'license_class', 'license_expiry', 'medical_clearance_expiry',
         'status', 'reviewed_by', 'reviewed_at', 'rejection_reason',
     ];
 
     protected $hidden = ['password'];
 
     protected $casts = [
-        'password'    => 'hashed',
-        'reviewed_at' => 'datetime',
+        'password'                 => 'hashed',
+        'reviewed_at'              => 'datetime',
+        'license_expiry'           => 'datetime',
+        'medical_clearance_expiry' => 'datetime',
     ];
 
     public function roleLabel(): string
     {
-        return self::REQUESTABLE_ROLES[$this->role] ?? $this->role;
+        return self::REQUESTABLE_ROLES[$this->role] ?? ucwords(str_replace('_', ' ', $this->role));
     }
 }
