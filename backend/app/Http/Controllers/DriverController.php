@@ -24,7 +24,7 @@ class DriverController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = Driver::with('documents');
+        $query = Driver::inRegistry()->with('documents');
 
         if ($search = trim($request->input('search', ''))) {
             $query->where(function ($q) use ($search) {
@@ -47,7 +47,7 @@ class DriverController extends Controller
 
         $allDrivers = Driver::all();
         $stats = [
-            'total'         => $allDrivers->count(),
+            'total'         => Driver::inRegistry()->count(),
             'active'        => $allDrivers->where('status', Driver::STATUS_ACTIVE)->count(),
             'compliant'     => $allDrivers->filter(fn ($d) => $d->compliance_status === 'Compliant')->count(),
             'expiring_soon' => $allDrivers->filter(fn ($d) => $d->compliance_status === 'Expiring Soon')->count(),
@@ -55,11 +55,16 @@ class DriverController extends Controller
         ];
 
         // Compliance filter
+        // Retired drivers are not part of the compliance figures.
         if ($compliance = $request->input('compliance')) {
+            $query->whereNull('deleted_at');
+
             if ($compliance === 'Compliant') {
                 $query->compliant();
             } elseif ($compliance === 'Non-Compliant') {
                 $query->nonCompliant();
+            } elseif ($compliance === 'Expiring Soon') {
+                $query->whereIn('_id', $allDrivers->where('compliance_status', 'Expiring Soon')->modelKeys());
             }
         }
 

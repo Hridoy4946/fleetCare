@@ -5,22 +5,6 @@
 
 @section('content')
 <div class="space-y-6">
-    @if(session('success'))
-        <div class="rounded-lg bg-green-100 p-4 text-green-800">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="rounded-lg bg-red-100 p-4 text-red-800">
-            <ul class="list-disc pl-5">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
     <section class="rounded-xl border bg-white p-5">
         <h2 class="mb-4 text-lg font-semibold">
             {{ $editing->exists ? 'Edit vendor' : 'Add vendor' }}

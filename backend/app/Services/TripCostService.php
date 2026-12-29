@@ -239,6 +239,7 @@ class TripCostService
     //   vehicles            plate_number, department
     //   fuel_logs           cost, distance_delta, logged_at (legacy filled_at / total_cost)
     //   toll_expenses       amount, logged_at
+    //   tire_events         posted_cost, created_at
     //   work_orders         Completed / Closed: posted_cost, else cost, else parts + labour
     //   spare_parts         unit_cost, for parts lines saved without one
     //   insurance_policies  premium_amount prorated over issue_date → expiry_date
@@ -252,6 +253,7 @@ class TripCostService
         'toll_parking_cost'      => 'Tolls & parking',
         'maintenance_parts_cost' => 'Maintenance & parts',
         'insurance_cost'         => 'Insurance',
+        'tire_cost'              => 'Tires',
     ];
 
     /** Longest date range the dashboard accepts, in months. */
@@ -302,6 +304,10 @@ class TripCostService
 
             foreach ($this->cpkTolls($ids, $start, $end) as [$id, $month, $amount]) {
                 $this->cpkAdd($buckets, $id, $month, 'toll_parking_cost', $amount);
+            }
+
+            foreach ($this->cpkTires($ids, $start, $end) as [$id, $month, $cost]) {
+                $this->cpkAdd($buckets, $id, $month, 'tire_cost', $cost);
             }
 
             foreach ($this->cpkWorkOrders($ids, $start, $end) as [$id, $month, $cost]) {
@@ -515,6 +521,25 @@ class TripCostService
             ['$group' => [
                 '_id'    => ['vehicle' => ['$toString' => '$vehicle_id'], 'month' => $this->cpkMonthExpression('$logged_at')],
                 'amount' => ['$sum' => '$amount'],
+            ]],
+        ]);
+
+        foreach ($rows as $row) {
+            yield [$row['_id']['vehicle'], $row['_id']['month'], (float) $row['amount']];
+        }
+    }
+
+    /** Tire purchase and service costs posted by the tire lifecycle. @return iterable<array{0: string, 1: string, 2: float}> */
+    private function cpkTires(array $ids, Carbon $start, Carbon $end): iterable
+    {
+        $rows = $this->cpkAggregate('tire_events', [
+            ['$match' => [
+                'vehicle_id' => ['$in' => $ids],
+                'created_at' => ['$gte' => new UTCDateTime($start), '$lte' => new UTCDateTime($end)],
+            ]],
+            ['$group' => [
+                '_id'    => ['vehicle' => ['$toString' => '$vehicle_id'], 'month' => $this->cpkMonthExpression('$created_at')],
+                'amount' => ['$sum' => '$posted_cost'],
             ]],
         ]);
 

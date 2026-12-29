@@ -6,12 +6,6 @@
 @section('content')
 <div class="space-y-6 max-w-3xl">
 
-    @if(session('success'))
-    <div class="rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">
-        {{ session('success') }}
-    </div>
-    @endif
-
     {{-- Policy Card --}}
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
         <div class="flex items-start justify-between">

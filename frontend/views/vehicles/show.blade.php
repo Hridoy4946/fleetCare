@@ -12,7 +12,7 @@
             &larr; Back to Vehicle Registry
         </a>
         <div class="flex items-center gap-2">
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true) && ! $vehicle->trashed())
             <a href="{{ route('vehicles.edit', $vehicle) }}" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-slate-700 transition">
                 Edit Specifications
             </a>
@@ -114,7 +114,11 @@
                 <p class="text-xs text-slate-500">Transition vehicle between operational, maintenance, or retired states with required justification</p>
             </div>
 
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if($vehicle->trashed())
+            <p class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-3">
+                This vehicle is retired. Its record is kept for history.
+            </p>
+            @elseif(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
             <form method="POST" action="{{ route('vehicles.state', $vehicle) }}" class="space-y-4 pt-2">
                 @csrf
                 @method('PATCH')

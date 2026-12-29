@@ -14,17 +14,6 @@
         <a href="{{ route('vehicles.show', $vehicle) }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">&larr; Back to Details</a>
     </div>
 
-    @if($errors->any())
-    <div class="p-4 bg-red-50 border border-red-200 rounded-xl text-red-800 text-sm">
-        <p class="font-semibold mb-1">Please fix the following validation errors:</p>
-        <ul class="list-disc list-inside text-xs space-y-0.5">
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-    @endif
-
     <form method="POST" action="{{ route('vehicles.update', $vehicle) }}" class="space-y-6">
         @csrf
         @method('PUT')

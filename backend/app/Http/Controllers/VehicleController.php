@@ -33,7 +33,7 @@ class VehicleController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = Vehicle::query();
+        $query = Vehicle::inRegistry();
 
         // Search by plate, make, model, or engine
         if ($search = trim($request->input('search', ''))) {
@@ -65,10 +65,10 @@ class VehicleController extends Controller
 
         // KPI Counts for quick tabs
         $stats = [
-            'total'          => Vehicle::count(),
+            'total'          => Vehicle::inRegistry()->count(),
             'active'         => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_ACTIVE)->count(),
             'in_maintenance' => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_IN_MAINTENANCE)->count(),
-            'retired'        => Vehicle::where('lifecycle_state', Vehicle::LIFECYCLE_RETIRED)->count(),
+            'retired'        => Vehicle::inRegistry()->where('lifecycle_state', Vehicle::LIFECYCLE_RETIRED)->count(),
         ];
 
         $departments  = Vehicle::DEPARTMENTS;

@@ -127,7 +127,7 @@
             <td class="px-4 py-3">
                 <div class="flex items-center gap-2">
                     <a href="{{ route('vehicles.show', $vehicle) }}" class="px-2 py-1 text-xs font-medium text-fleet-700 hover:bg-fleet-50 rounded transition">Details</a>
-                    @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                    @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true) && ! $vehicle->trashed())
                     <a href="{{ route('vehicles.edit', $vehicle) }}" class="px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded transition">Edit</a>
                     @endif
                 </div>

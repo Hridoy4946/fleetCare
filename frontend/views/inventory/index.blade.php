@@ -6,16 +6,6 @@
 @section('content')
 <div class="space-y-6">
 
-    @if($errors->any())
-        <div class="rounded bg-red-100 p-4 text-red-800">
-            <ul class="list-disc pl-5">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
     <section class="rounded-xl border bg-white p-5">
         <h2 class="mb-4 text-lg font-semibold">Add spare part</h2>
 

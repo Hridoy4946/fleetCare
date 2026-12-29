@@ -52,12 +52,6 @@
         @endif
     </div>
 
-    @if(session('success'))
-    <div class="rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">
-        {{ session('success') }}
-    </div>
-    @endif
-
     {{-- Table --}}
     <x-data-table :headers="['Vehicle', 'Type', 'Policy Number', 'Provider', 'Expiry Date', 'Days Left', 'Status', 'Actions']">
         @forelse($policies as $policy)

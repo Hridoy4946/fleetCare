@@ -64,6 +64,10 @@
         }
         html.dark input::placeholder, html.dark textarea::placeholder { color: #64748b !important; }
         html.dark tr:hover { background-color: rgba(51, 65, 85, 0.45) !important; }
+        /* Highlighted rows: a dark tint, so the light row text stays readable. */
+        html.dark tr.bg-amber-50, html.dark tr.bg-amber-50\/40 { background-color: rgba(180, 83, 9, 0.22) !important; }
+        html.dark tr.bg-red-50, html.dark tr.bg-red-50\/50 { background-color: rgba(185, 28, 28, 0.22) !important; }
+        html.dark tr[class*="bg-amber-50"] .text-amber-700 { color: #fbbf24 !important; }
     </style>
 
     @stack('head')
@@ -381,9 +385,10 @@
 
                 {{-- Right-side actions --}}
                 <div class="flex items-center gap-3">
-                    {{-- Global search (placeholder) --}}
-                    <div class="relative hidden md:block">
-                        <input id="global-quick-search" name="q" type="text" placeholder="Quick search…"
+                    {{-- Quick search: opens pages from this role's own menu --}}
+                    <div class="relative hidden md:block" x-data="quickSearch()" @click.outside="open = false" @keydown.escape="open = false">
+                        <input id="global-quick-search" name="q" type="text" placeholder="Quick search…" autocomplete="off"
+                               x-model="q" @input="open = true" @focus="open = true" @keydown.enter.prevent="go()"
                                class="w-56 pl-9 pr-4 py-1.5 text-sm rounded-lg border border-slate-200
                                       bg-slate-50 text-slate-700 placeholder-slate-400
                                       focus:outline-none focus:ring-2 focus:ring-fleet-500 focus:border-transparent
@@ -393,6 +398,14 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                   d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                         </svg>
+                        <template x-if="open && q.trim()">
+                            <div class="absolute right-0 top-full mt-1 w-72 max-h-80 overflow-y-auto bg-white rounded-lg shadow-lg ring-1 ring-slate-200 py-1 z-50">
+                                <template x-for="result in results()" :key="result.href + result.label">
+                                    <a :href="result.href" x-text="result.label" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"></a>
+                                </template>
+                                <p x-show="!results().length" class="px-4 py-2 text-sm text-slate-500">No match.</p>
+                            </div>
+                        </template>
                     </div>
 
                     {{-- Dark / Light mode toggle --}}
@@ -553,7 +566,7 @@
 
             @if($errors->any())
             <div class="px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm shadow-sm">
-                <p class="font-semibold mb-1">Please fix the following errors:</p>
+                <p class="font-semibold mb-1">{{ $errors->has('dispatch') ? 'Dispatch not permitted:' : 'Please fix the following errors:' }}</p>
                 <ul class="list-disc list-inside space-y-0.5">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -571,6 +584,32 @@
 
     </div>{{-- /main content area --}}
 </div>{{-- /flex wrapper --}}
+
+<script>
+// Quick search offers only what the sidebar already shows, so it can never expose another role's pages.
+function quickSearch() {
+    return {
+        q: '',
+        open: false,
+        results() {
+            const term = this.q.trim();
+            if (!term) return [];
+            const pages = [...document.querySelectorAll('#sidebar nav a[href]')]
+                .map((a) => ({ label: a.textContent.trim().replace(/\s+/g, ' '), href: a.href }));
+            const matches = pages.filter((p) => p.label.toLowerCase().includes(term.toLowerCase()));
+            ['vehicles', 'drivers'].forEach((name) => {
+                const page = pages.find((p) => new URL(p.href).pathname.endsWith('/' + name));
+                if (page) matches.push({ label: `Search ${name} for “${term}”`, href: page.href + '?search=' + encodeURIComponent(term) });
+            });
+            return matches;
+        },
+        go() {
+            const first = this.results()[0];
+            if (first) window.location.href = first.href;
+        },
+    };
+}
+</script>
 
 {{-- Alpine.js for interactive components --}}
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
