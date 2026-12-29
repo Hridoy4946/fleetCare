@@ -43,7 +43,7 @@
     </div>
 
     {{-- Upload Form --}}
-    @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+    @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
         <h2 class="text-base font-semibold text-slate-800 mb-4">Upload CSV File</h2>
 

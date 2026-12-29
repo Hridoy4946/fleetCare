@@ -77,6 +77,20 @@ class Driver extends Model
         'notes',
     ];
 
+    /** Connect a driver profile to an existing driver login that uses the same email. */
+    protected static function booted(): void
+    {
+        static::saving(function (Driver $driver): void {
+            if ($driver->user_id || ! $driver->email) {
+                return;
+            }
+            $user = User::where('email', strtolower(trim($driver->email)))->where('role', User::ROLE_DRIVER)->first();
+            if ($user && ! static::where('user_id', (string) $user->getKey())->exists()) {
+                $driver->user_id = (string) $user->getKey();
+            }
+        });
+    }
+
     protected $casts = [
         'license_expiry'           => 'datetime',
         'medical_clearance_expiry' => 'datetime',

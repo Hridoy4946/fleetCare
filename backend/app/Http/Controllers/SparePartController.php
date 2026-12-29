@@ -16,7 +16,7 @@ class SparePartController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
                 ...($request->isMethodSafe() ? ['super_admin','finance'] : []),
             ], true),
             403

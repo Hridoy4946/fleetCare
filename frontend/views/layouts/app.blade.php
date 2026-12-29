@@ -103,7 +103,7 @@
             $isClient = in_array($navRole, ['internal_client', 'client'], true);
             $isDriver = $navRole === 'driver';
             $isFinance = $navRole === 'finance';
-            $canWriteFleetOps = in_array($navRole, ['fleet_manager', 'maintenance_staff', 'manager', 'admin'], true);
+            $canWriteFleetOps = in_array($navRole, ['super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin'], true);
         @endphp
         <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
 
@@ -140,9 +140,9 @@
             @endif
 
             {{-- Feature 6: clients see their own requests; Fleet Managers review all requests. --}}
-            @if(in_array(auth()->user()?->role, ['internal_client', 'client', 'fleet_manager']))
+            @if(in_array(auth()->user()?->role, ['internal_client', 'client', 'fleet_manager', 'super_admin']))
             <x-nav-link href="{{ route('bookings.index') }}" :active="request()->routeIs('bookings.*')">
-                {{ auth()->user()->role === 'fleet_manager' ? 'Client Booking Queue' : 'My Transport Bookings' }}
+                {{ auth()->user()->managesFleet() ? 'Client Booking Queue' : 'My Transport Bookings' }}
             </x-nav-link>
             @endif
 
@@ -150,7 +150,7 @@
             {{-- Section: Operations --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Operations</p>
 
-            @if(auth()->user()?->role === 'fleet_manager')
+            @if(auth()->user()?->managesFleet())
             <x-nav-link href="{{ route('trips.index') }}" :active="request()->routeIs('trips.*')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -168,7 +168,7 @@
             </x-nav-link>
             @endif
 
-            @if(in_array(auth()->user()?->role, ['fleet_manager', 'driver'], true))
+            @if(auth()->user()?->managesFleet() || auth()->user()?->role === 'driver')
             <x-nav-link href="{{ route('driver-shifts.index') }}" :active="request()->routeIs('driver-shifts.*')">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0Z"/>
@@ -315,6 +315,16 @@
                 </svg>
                 Audit Logs
             </x-nav-link>
+
+            @if($navRole === 'super_admin')
+            <x-nav-link href="{{ route('signup-requests.index') }}" :active="request()->routeIs('signup-requests.*')">
+                Sign-up Requests
+                @php $pendingSignups = \App\Models\SignupRequest::where('status', 'Pending')->count(); @endphp
+                @if($pendingSignups)
+                <span class="ml-auto px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold">{{ $pendingSignups }}</span>
+                @endif
+            </x-nav-link>
+            @endif
 
             {{-- Feature 19: Bulk Import (write roles only; super_admin is read-only in FleetOperations) --}}
             @if($canWriteFleetOps)

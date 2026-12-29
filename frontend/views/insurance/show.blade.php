@@ -21,7 +21,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <x-status-badge :value="$policy->computed_status" />
-                @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
                 <a href="{{ route('insurance.edit', $policy) }}"
                    class="px-3 py-1 text-xs bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200">Edit</a>
                 @endif
@@ -81,7 +81,7 @@
         @endif
 
         {{-- Action buttons --}}
-        @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+        @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
         <div class="flex gap-3 pt-2 border-t border-slate-100">
             <a href="{{ route('insurance.renew.form', $policy) }}"
                class="px-4 py-2 bg-fleet-600 text-white text-sm rounded-lg font-semibold hover:bg-fleet-700 transition-colors">

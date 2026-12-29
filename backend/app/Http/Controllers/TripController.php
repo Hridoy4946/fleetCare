@@ -48,7 +48,7 @@ class TripController extends Controller
 
     private function authorizeManager(): void
     {
-        abort_unless(auth()->user()?->role === User::ROLE_FLEET_MANAGER, 403);
+        abort_unless(auth()->user()?->managesFleet(), 403);
     }
 
     // -----------------------------------------------------------------------
@@ -92,7 +92,7 @@ class TripController extends Controller
         $trips = $query->orderByDesc('scheduled_time')->paginate(20)->withQueryString();
         $statuses = Trip::STATUSES;
 
-        $isManager = $role === User::ROLE_FLEET_MANAGER;
+        $isManager = (bool) auth()->user()?->managesFleet();
 
         return view('trips.index', compact('trips', 'statuses', 'isManager'));
     }
@@ -196,7 +196,7 @@ class TripController extends Controller
     public function show(Trip $trip): View
     {
         $this->authorizeTripView($trip);
-        $canSimulateGps = auth()->user()->role === User::ROLE_FLEET_MANAGER
+        $canSimulateGps = auth()->user()->managesFleet()
             && config('fleetcare.telematics_simulator');
 
         $waybillAvailable = app(\App\Services\WaybillService::class)->available($trip);
@@ -249,7 +249,7 @@ class TripController extends Controller
     public function updateStatus(Request $request, Trip $trip): RedirectResponse
     {
         $this->authorizeTripView($trip);
-        abort_unless(in_array(auth()->user()->role, [User::ROLE_DRIVER, User::ROLE_FLEET_MANAGER], true), 403);
+        abort_unless(auth()->user()->role === User::ROLE_DRIVER || auth()->user()->managesFleet(), 403);
         $validated = $request->validate([
             'status'               => 'required|in:' . implode(',', Trip::STATUSES),
             'actual_start_time'    => 'nullable|date',
@@ -264,7 +264,7 @@ class TripController extends Controller
         ]);
 
         if ($validated['status'] === Trip::STATUS_CANCELLED) {
-            abort_unless(auth()->user()->role === User::ROLE_FLEET_MANAGER, 403, 'Only a Fleet Manager can cancel a trip.');
+            abort_unless(auth()->user()->managesFleet(), 403, 'Only a Fleet Manager can cancel a trip.');
         }
 
         if (isset($validated['cost_components'])) {

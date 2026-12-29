@@ -18,7 +18,7 @@
             </div>
         @endif
 
-        @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+        @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
               action="{{ route('maintenance.store') }}"
               class="space-y-5">

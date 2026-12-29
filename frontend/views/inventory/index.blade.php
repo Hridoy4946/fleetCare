@@ -19,7 +19,7 @@
     <section class="rounded-xl border bg-white p-5">
         <h2 class="mb-4 text-lg font-semibold">Add spare part</h2>
 
-        @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+        @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST" action="{{ route('inventory.store') }}"
               class="grid gap-4 md:grid-cols-3">
             @csrf
@@ -141,7 +141,7 @@
                     </div>
 
                     <details class="mt-3"><summary class="text-blue-700 cursor-pointer">Edit catalog settings</summary>
-                    @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                    @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST" action="{{ route('inventory.update',$part->getKey()) }}" class="grid md:grid-cols-4 gap-3 mt-3">@csrf @method('PUT')
                     <label>Reorder level<input required type="number" name="reorder_level" min="0" step="{{ $part->unit==='litre' ? '0.001' : '1' }}" value="{{ $part->reorder_level }}" class="border w-full p-2"></label>
                     <label>Catalog unit cost<input required type="number" name="unit_cost" min="0" step="0.01" value="{{ $part->unit_cost }}" class="border w-full p-2"></label>
@@ -153,7 +153,7 @@
                                 Receive stock
                             </summary>
 
-                            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                            @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
                                   action="{{ route('inventory.receive', $part->getKey()) }}"
                                   class="mt-3 grid gap-3 md:grid-cols-3">

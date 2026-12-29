@@ -39,6 +39,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login',  [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::get('/signup',  [\App\Http\Controllers\Auth\SignupController::class, 'create'])->name('signup');
+    Route::post('/signup', [\App\Http\Controllers\Auth\SignupController::class, 'store'])->middleware('throttle:6,1')->name('signup.store');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])
@@ -257,4 +259,11 @@ Route::middleware(['auth', 'fleet.operations'])->prefix('insurance')->name('insu
     Route::delete('/{policy}',            [InsurancePolicyController::class, 'destroy'])->name('destroy');
     Route::get('/{policy}/renew',         [InsurancePolicyController::class, 'renewForm'])->name('renew.form');
     Route::post('/{policy}/renew',        [InsurancePolicyController::class, 'renew'])->name('renew');
+});
+
+// Sign-up approvals: Super Admin only (checked in the controller).
+Route::middleware('auth')->prefix('signup-requests')->name('signup-requests.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\SignupRequestController::class, 'index'])->name('index');
+    Route::patch('/{signupRequest}/approve', [\App\Http\Controllers\SignupRequestController::class, 'approve'])->name('approve');
+    Route::patch('/{signupRequest}/reject', [\App\Http\Controllers\SignupRequestController::class, 'reject'])->name('reject');
 });

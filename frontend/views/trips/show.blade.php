@@ -26,14 +26,14 @@
             @endif
             <div><dt class="text-slate-500">Trip cost</dt><dd class="mt-1">৳ {{ number_format($trip->totalCost(), 2) }}</dd></div>
         </dl>
-        @if($trip->client_booking_id && auth()->user()->role === 'fleet_manager')
+        @if($trip->client_booking_id && auth()->user()->managesFleet())
         <a href="{{ route('bookings.show', $trip->client_booking_id) }}" class="mt-5 inline-block text-sm font-semibold text-blue-700 hover:underline">Open related client booking →</a>
         @endif
     </div>
     @include('trips.partials.waybill')
     @includeWhen(auth()->user()?->role !== 'driver', 'trips.telematics')
 
-    @if(in_array(auth()->user()->role, ['fleet_manager', 'driver']) && in_array($trip->status, ['Scheduled', 'In Progress']))
+    @if((auth()->user()->managesFleet() || auth()->user()->role === 'driver') && in_array($trip->status, ['Scheduled', 'In Progress']))
     <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h3 class="mb-3 font-semibold text-slate-900">Update trip progress</h3>
         <form action="{{ route('trips.update-status', $trip) }}" method="POST" class="flex flex-wrap items-end gap-3">
@@ -47,7 +47,7 @@
             <button type="submit" class="rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800">Update progress</button>
         </form>
         <p class="mt-3 text-xs text-slate-500">Booking clients see these updates as Scheduled, In Transit, or Delivered.</p>
-        @if(auth()->user()->role === 'fleet_manager' && $trip->status === 'Scheduled')
+        @if(auth()->user()->managesFleet() && $trip->status === 'Scheduled')
         <form action="{{ route('trips.cancel', $trip) }}" method="POST" class="mt-5 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4">@csrf @method('PATCH')<div class="flex-1"><label class="mb-1 block text-xs font-semibold text-slate-600" for="cancellation_reason">Cancellation reason</label><input id="cancellation_reason" type="text" name="cancellation_reason" maxlength="500" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></div><button type="submit" class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white">Cancel trip</button></form>
         @endif
     </div>

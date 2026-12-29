@@ -5,7 +5,7 @@
 
 @section('content')
 @if($workOrder->status === \App\Models\WorkOrder::STATUS_PENDING_APPROVAL)
-<details class="bg-white border rounded p-4 mb-4"><summary class="text-red-700 cursor-pointer">Reject pending work order</summary>@if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+<details class="bg-white border rounded p-4 mb-4"><summary class="text-red-700 cursor-pointer">Reject pending work order</summary>@if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST" action="{{ route('maintenance.reject',$workOrder) }}" class="flex gap-3 mt-3">@csrf @method('PATCH')<input required name="reason" maxlength="1000" placeholder="Reason for rejection" class="border p-2 flex-1"><button class="bg-red-700 text-white rounded p-2">Reject work order</button></form>
 @endif</details>
 @endif
@@ -15,7 +15,7 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_COMPLETED
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-6">
@@ -28,7 +28,7 @@
                 For preventive maintenance, it also updates the next service mileage.
             </p>
 
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
                 action="{{ route('maintenance.close', $workOrder->getKey()) }}"
                 class="space-y-4">
@@ -96,13 +96,13 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_IN_PROGRESS
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-6">
             <h2 class="text-lg font-semibold mb-4">Complete repair</h2>
 
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
                 action="{{ route('maintenance.complete', $workOrder->getKey()) }}"
                 class="space-y-4">
@@ -192,7 +192,7 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_ASSIGNED
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-5">
@@ -200,7 +200,7 @@
                 Start the repair when the assigned vendor begins work.
             </p>
 
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
                 action="{{ route('maintenance.start', $workOrder->getKey()) }}">
                 @csrf
@@ -219,7 +219,7 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_APPROVED
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-6">
@@ -232,7 +232,7 @@
                     Create an active vendor in Vendors &amp; Repair Shops first.
                 </p>
             @else
-                @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
                     action="{{ route('maintenance.assign-vendor', $workOrder->getKey()) }}"
                     class="space-y-4">
@@ -311,7 +311,7 @@
         ], true)
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-6">
@@ -329,7 +329,7 @@
                     Add an active spare part in Spare Parts Inventory first.
                 </p>
             @else
-                @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+                @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
                     action="{{ route('maintenance.parts.issue', $workOrder->getKey()) }}"
                     class="space-y-4">
@@ -416,7 +416,7 @@
         $workOrder->status === \App\Models\WorkOrder::STATUS_PENDING_APPROVAL
         && auth()->user()?->is_active
         && in_array(auth()->user()?->role, [
-            'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+            'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
         ], true)
     )
         <div class="bg-white border rounded-xl p-5">
@@ -424,7 +424,7 @@
                 Review the vehicle, description and labor cost before approval.
             </p>
 
-            @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+            @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
                 action="{{ route('maintenance.approve', $workOrder->getKey()) }}">
                 @csrf

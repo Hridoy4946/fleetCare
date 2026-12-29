@@ -63,6 +63,12 @@ class User extends Authenticatable
         'password' => 'hashed',
     ];
 
+    /** Fleet Manager powers; the Super Admin holds them too. */
+    public function managesFleet(): bool
+    {
+        return in_array($this->role, [self::ROLE_SUPER_ADMIN, self::ROLE_FLEET_MANAGER], true);
+    }
+
     /**
      * Driver profile linked to this user.
      */

@@ -19,6 +19,10 @@
             <p class="text-sm text-slate-500 mt-1">Sign in to your account</p>
         </div>
 
+        @if(session('success'))
+        <div class="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">{{ session('success') }}</div>
+        @endif
+
         {{-- Card --}}
         <div class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-7">
             <form method="POST" action="{{ route('login.submit') }}" class="space-y-5">
@@ -57,6 +61,10 @@
                 </button>
             </form>
         </div>
+
+        <p class="text-center text-sm text-slate-500 mt-5">
+            No account? <a href="{{ route('signup') }}" class="font-semibold text-fleet-700 hover:underline">Sign up</a>
+        </p>
 
         <p class="text-center text-xs text-slate-400 mt-5">
             FleetCare — Enterprise Vehicle Fleet Management Portal

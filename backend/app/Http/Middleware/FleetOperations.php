@@ -7,7 +7,7 @@ class FleetOperations
     public function handle(Request $request, Closure $next)
     {
         $user=$request->user();
-        $roles=['fleet_manager','maintenance_staff','manager','admin'];
+        $roles=['super_admin','fleet_manager','maintenance_staff','manager','admin'];
         $writeForms = [
             'maintenance.create',
             'vehicles.create',
@@ -19,7 +19,7 @@ class FleetOperations
             'insurance.renew.form',
         ];
         if ($request->isMethodSafe() && ! $request->routeIs($writeForms)) {
-            $roles = array_merge($roles, ['super_admin', 'finance']);
+            $roles[] = 'finance';
         }
         abort_unless($user && $user->is_active && in_array($user->role,$roles,true),403);
         return $next($request);
