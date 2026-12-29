@@ -7,7 +7,7 @@
 <div class="p-5 bg-white border rounded-xl">
 <h2 class="font-bold mb-3">Register a serialized tire</h2>
 <p class="text-sm text-slate-600 mb-4">Track each physical tire separately. Its purchase cost posts once on first installation. Do not also issue this same tire through spare parts inventory.</p>
-@if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+@if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST" action="{{ route('tires.store') }}" class="grid md:grid-cols-3 gap-4">@csrf
 @foreach(['serial'=>'Serial / asset tag','brand'=>'Brand','size'=>'Size'] as $field=>$label)
 <label>{{ $label }}<input required name="{{ $field }}" value="{{ old($field) }}" maxlength="{{ $field==='size' ? 50 : 80 }}" class="w-full border rounded p-2"></label>
@@ -27,7 +27,7 @@
 @if($tire->status!=='Retired')
 <details class="mt-3"><summary class="text-blue-700 cursor-pointer">Record installation, rotation, inspection or removal</summary>
 <p class="my-3 text-sm text-slate-600">Rotation swaps with the tire in the destination position. To replace a tire, remove and retire it, then install a different tire. Enter the vehicle's current odometer. Costs are additional labor/service charges.</p>
-@if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+@if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST" action="{{ route('tires.change',$tire) }}" class="grid md:grid-cols-3 gap-3">@csrf
 <input type="hidden" name="request_id" value="{{ (string) Illuminate\Support\Str::uuid() }}">
 <label>Action<select name="action" class="w-full border p-2 rounded">@foreach(($tire->status==='Installed' ? ['inspect','rotate','remove'] : ['install','inspect','retire']) as $action)<option value="{{ $action }}">{{ ucfirst($action) }}</option>@endforeach</select></label>

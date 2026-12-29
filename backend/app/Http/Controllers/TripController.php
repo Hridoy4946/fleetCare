@@ -41,14 +41,14 @@ class TripController extends Controller
     private function authorizeTripView(Trip $trip): void
     {
         $role = auth()->user()?->role;
-        if (in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN, User::ROLE_FINANCE], true)) return;
+        if (in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN], true)) return;
         if ($role === User::ROLE_DRIVER && (string)($trip->driver?->user_id) === (string)auth()->id()) return;
         abort(403);
     }
 
     private function authorizeManager(): void
     {
-        abort_unless(auth()->user()?->role === User::ROLE_FLEET_MANAGER, 403);
+        abort_unless(auth()->user()?->managesFleet(), 403);
     }
 
     // -----------------------------------------------------------------------
@@ -62,7 +62,7 @@ class TripController extends Controller
     public function index(Request $request): View
     {
         $role = auth()->user()?->role;
-        abort_unless(in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN, User::ROLE_FINANCE, User::ROLE_DRIVER], true), 403);
+        abort_unless(in_array($role, [User::ROLE_FLEET_MANAGER, User::ROLE_SUPER_ADMIN, User::ROLE_DRIVER], true), 403);
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(Trip::STATUSES)],
             'vehicle_id' => ['nullable', 'string'],
@@ -92,7 +92,7 @@ class TripController extends Controller
         $trips = $query->orderByDesc('scheduled_time')->paginate(20)->withQueryString();
         $statuses = Trip::STATUSES;
 
-        $isManager = $role === User::ROLE_FLEET_MANAGER;
+        $isManager = (bool) auth()->user()?->managesFleet();
 
         return view('trips.index', compact('trips', 'statuses', 'isManager'));
     }
@@ -196,7 +196,7 @@ class TripController extends Controller
     public function show(Trip $trip): View
     {
         $this->authorizeTripView($trip);
-        $canSimulateGps = auth()->user()->role === User::ROLE_FLEET_MANAGER
+        $canSimulateGps = auth()->user()->managesFleet()
             && config('fleetcare.telematics_simulator');
 
         $waybillAvailable = app(\App\Services\WaybillService::class)->available($trip);
@@ -249,7 +249,7 @@ class TripController extends Controller
     public function updateStatus(Request $request, Trip $trip): RedirectResponse
     {
         $this->authorizeTripView($trip);
-        abort_unless(in_array(auth()->user()->role, [User::ROLE_DRIVER, User::ROLE_FLEET_MANAGER], true), 403);
+        abort_unless(auth()->user()->role === User::ROLE_DRIVER || auth()->user()->managesFleet(), 403);
         $validated = $request->validate([
             'status'               => 'required|in:' . implode(',', Trip::STATUSES),
             'actual_start_time'    => 'nullable|date',
@@ -264,7 +264,7 @@ class TripController extends Controller
         ]);
 
         if ($validated['status'] === Trip::STATUS_CANCELLED) {
-            abort_unless(auth()->user()->role === User::ROLE_FLEET_MANAGER, 403, 'Only a Fleet Manager can cancel a trip.');
+            abort_unless(auth()->user()->managesFleet(), 403, 'Only a Fleet Manager can cancel a trip.');
         }
 
         if (isset($validated['cost_components'])) {
@@ -291,6 +291,10 @@ class TripController extends Controller
             }
 
             if ($next === Trip::STATUS_IN_PROGRESS) {
+                $scheduled = $current->scheduled_time?->copy()->setTimezone(config('app.timezone'));
+                if ($scheduled?->copy()->startOfDay()->isFuture()) {
+                    throw ValidationException::withMessages(['status' => 'This trip is scheduled for '.$scheduled->format('d M Y').'. It cannot be started before that day.']);
+                }
                 $driverBusy = Trip::where('driver_id', $current->driver_id)->where('status', Trip::STATUS_IN_PROGRESS)->exists();
                 $vehicleBusy = Trip::where('vehicle_id', $current->vehicle_id)->where('status', Trip::STATUS_IN_PROGRESS)->exists();
                 if ($driverBusy || $vehicleBusy) {

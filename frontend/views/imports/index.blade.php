@@ -43,17 +43,9 @@
     </div>
 
     {{-- Upload Form --}}
-    @if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+    @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
         <h2 class="text-base font-semibold text-slate-800 mb-4">Upload CSV File</h2>
-
-        @if($errors->any())
-        <div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800 mb-4">
-            <ul class="list-disc list-inside space-y-1">
-                @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
-            </ul>
-        </div>
-        @endif
 
         <form method="POST" action="{{ route('imports.store') }}" enctype="multipart/form-data" class="space-y-4">
             @csrf

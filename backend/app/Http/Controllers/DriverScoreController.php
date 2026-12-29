@@ -50,8 +50,10 @@ class DriverScoreController extends Controller
 
         $scores = DriverScore::query()
             ->forPeriod($period)
-            ->orderByDesc('composite_score')
-            ->get();
+            ->get()
+            ->sortByDesc(fn (DriverScore $score) => [$score->isRated(), $score->composite_score])
+            ->values();
+        $rated = $scores->filter(fn (DriverScore $score) => $score->isRated());
 
         $rosterCount = Driver::query()->count();
         $threshold   = DriverScoreService::warningThreshold();
@@ -66,10 +68,10 @@ class DriverScoreController extends Controller
             'unscored'     => max(0, $rosterCount - $scores->count()),
             'lastComputed' => $scores->max('computed_at'),
             'stats'        => [
-                'scored'   => $scores->count(),
-                'average'  => $scores->isEmpty() ? null : round($scores->avg('composite_score'), 1),
-                'warnings' => $scores->where('dispatch_warning', true)->count(),
-                'grade_a'  => $scores->where('grade', 'A')->count(),
+                'scored'   => $rated->count(),
+                'average'  => $rated->isEmpty() ? null : round($rated->avg('composite_score'), 1),
+                'warnings' => $rated->where('dispatch_warning', true)->count(),
+                'grade_a'  => $rated->where('grade', 'A')->count(),
             ],
         ]);
     }
@@ -109,7 +111,7 @@ class DriverScoreController extends Controller
             ->forDriver($driver)
             ->whereBetween('period', [$earliest, $period])
             ->orderBy('period')
-            ->get(['period', 'composite_score', 'grade'])
+            ->get(['period', 'composite_score', 'grade', 'metrics'])
             ->keyBy('period');
 
         return view('scorecards.show', [
@@ -169,7 +171,9 @@ class DriverScoreController extends Controller
 
             return redirect()
                 ->route('fleet.driver-scores.show', ['driver' => $driverId, 'period' => $period])
-                ->with('success', sprintf('Scorecard for %s recalculated: %.1f (grade %s).', $periodLabel, $score->composite_score, $score->grade));
+                ->with('success', $score->isRated()
+                    ? sprintf('Scorecard for %s recalculated: %.1f (grade %s).', $periodLabel, $score->composite_score, $score->grade)
+                    : sprintf('Scorecard for %s recalculated: not rated, as there are no trips or incidents.', $periodLabel));
         }
 
         $result = $this->scores->recalculateAll($period);
@@ -224,8 +228,8 @@ class DriverScoreController extends Controller
             $series[] = [
                 'period' => $key,
                 'label'  => $month->format('M'),
-                'score'  => $score ? (float) $score->composite_score : null,
-                'grade'  => $score?->grade,
+                'score'  => $score?->isRated() ? (float) $score->composite_score : null,
+                'grade'  => $score?->isRated() ? $score->grade : null,
             ];
             $month->addMonthNoOverflow();
         }

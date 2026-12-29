@@ -134,7 +134,12 @@ try {
     expect($row['cost_per_km']===null,'combined report avoids division by zero');
     $finance=new User(['role'=>'finance','is_active'=>true]);
     $read=Illuminate\Http\Request::create('/inventory','GET');$read->setUserResolver(fn()=>$finance);
-    expect(app(App\Http\Middleware\FleetOperations::class)->handle($read,fn()=>true)===true,'finance keeps read access');
+    $blocked=false; try { app(App\Http\Middleware\FleetOperations::class)->handle($read,fn()=>true); }
+    catch (Symfony\Component\HttpKernel\Exception\HttpException $e) { $blocked=$e->getStatusCode()===403; }
+    expect($blocked,'finance cannot open inventory');
+    $policies=Illuminate\Http\Request::create('/insurance','GET');$policies->setUserResolver(fn()=>$finance);
+    $policies->setRouteResolver(fn()=>app('router')->getRoutes()->match($policies));
+    expect(app(App\Http\Middleware\FleetOperations::class)->handle($policies,fn()=>true)===true,'finance can read insurance');
     $write=Illuminate\Http\Request::create('/inventory','POST');$write->setUserResolver(fn()=>$finance);
     $denied=false;try {app(App\Http\Middleware\FleetOperations::class)->handle($write,fn()=>true);} catch(Symfony\Component\HttpKernel\Exception\HttpException $e) {$denied=$e->getStatusCode()===403;}
     expect($denied,'finance cannot mutate operational records');

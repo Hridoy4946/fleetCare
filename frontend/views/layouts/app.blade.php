@@ -64,6 +64,16 @@
         }
         html.dark input::placeholder, html.dark textarea::placeholder { color: #64748b !important; }
         html.dark tr:hover { background-color: rgba(51, 65, 85, 0.45) !important; }
+        /* Highlighted rows: a dark tint, so the light row text stays readable. */
+        html.dark tr.bg-amber-50, html.dark tr.bg-amber-50\/40 { background-color: rgba(180, 83, 9, 0.22) !important; }
+        html.dark tr.bg-red-50, html.dark tr.bg-red-50\/50 { background-color: rgba(185, 28, 28, 0.22) !important; }
+        html.dark tr[class*="bg-amber-50"] .text-amber-700 { color: #fbbf24 !important; }
+
+        /* Phones: the menu stays off screen until the menu button opens it. */
+        @media (max-width: 767px) {
+            #sidebar { position: fixed; top: 0; bottom: 0; left: 0; z-index: 60; transform: translateX(-100%); }
+            #sidebar.open { transform: none; }
+        }
     </style>
 
     @stack('head')
@@ -103,7 +113,7 @@
             $isClient = in_array($navRole, ['internal_client', 'client'], true);
             $isDriver = $navRole === 'driver';
             $isFinance = $navRole === 'finance';
-            $canWriteFleetOps = in_array($navRole, ['fleet_manager', 'maintenance_staff', 'manager', 'admin'], true);
+            $canWriteFleetOps = in_array($navRole, ['super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin'], true);
         @endphp
         <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
 
@@ -140,9 +150,9 @@
             @endif
 
             {{-- Feature 6: clients see their own requests; Fleet Managers review all requests. --}}
-            @if(in_array(auth()->user()?->role, ['internal_client', 'client', 'fleet_manager']))
+            @if(in_array(auth()->user()?->role, ['internal_client', 'client', 'fleet_manager', 'super_admin']))
             <x-nav-link href="{{ route('bookings.index') }}" :active="request()->routeIs('bookings.*')">
-                {{ auth()->user()->role === 'fleet_manager' ? 'Client Booking Queue' : 'My Transport Bookings' }}
+                {{ auth()->user()->managesFleet() ? 'Client Booking Queue' : 'My Transport Bookings' }}
             </x-nav-link>
             @endif
 
@@ -150,7 +160,7 @@
             {{-- Section: Operations --}}
             <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-widest text-fleet-400">Operations</p>
 
-            @if(auth()->user()?->role === 'fleet_manager')
+            @if(auth()->user()?->managesFleet())
             <x-nav-link href="{{ route('trips.index') }}" :active="request()->routeIs('trips.*')">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -168,7 +178,7 @@
             </x-nav-link>
             @endif
 
-            @if(in_array(auth()->user()?->role, ['fleet_manager', 'driver'], true))
+            @if(auth()->user()?->managesFleet() || auth()->user()?->role === 'driver')
             <x-nav-link href="{{ route('driver-shifts.index') }}" :active="request()->routeIs('driver-shifts.*')">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0Z"/>
@@ -316,6 +326,16 @@
                 Audit Logs
             </x-nav-link>
 
+            @if($navRole === 'super_admin')
+            <x-nav-link href="{{ route('signup-requests.index') }}" :active="request()->routeIs('signup-requests.*')">
+                Sign-up Requests
+                @php $pendingSignups = \App\Models\SignupRequest::where('status', 'Pending')->count(); @endphp
+                @if($pendingSignups)
+                <span class="ml-auto px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold">{{ $pendingSignups }}</span>
+                @endif
+            </x-nav-link>
+            @endif
+
             {{-- Feature 19: Bulk Import (write roles only; super_admin is read-only in FleetOperations) --}}
             @if($canWriteFleetOps)
             <x-nav-link href="{{ route('imports.index') }}" :active="request()->routeIs('imports.*')">
@@ -358,6 +378,12 @@
             @endauth
         </div>
     </aside>
+    <script>
+        // Tapping anywhere else closes the phone menu.
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#sidebar, #menu-button')) document.getElementById('sidebar').classList.remove('open');
+        });
+    </script>
 
     {{-- ================================================================
          MAIN CONTENT AREA
@@ -366,9 +392,17 @@
 
         {{-- ---- TOP NAVIGATION BAR ---- --}}
         <header class="bg-white border-b border-slate-200 shadow-sm z-10">
-            <div class="flex items-center justify-between px-6 py-3">
+            <div class="flex items-center justify-between px-4 md:px-6 py-3">
+                <button type="button" id="menu-button" aria-label="Open menu" aria-controls="sidebar"
+                        onclick="document.getElementById('sidebar').classList.toggle('open')"
+                        class="md:hidden -ml-2 mr-2 p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+
                 {{-- Page title / breadcrumbs --}}
-                <div>
+                <div class="flex-1 min-w-0">
                     <h1 class="text-xl font-semibold text-slate-800">@yield('page-title', 'Dashboard')</h1>
                     @hasSection('breadcrumbs')
                     <nav class="flex mt-0.5" aria-label="Breadcrumb">
@@ -381,9 +415,10 @@
 
                 {{-- Right-side actions --}}
                 <div class="flex items-center gap-3">
-                    {{-- Global search (placeholder) --}}
-                    <div class="relative hidden md:block">
-                        <input id="global-quick-search" name="q" type="text" placeholder="Quick search…"
+                    {{-- Quick search: opens pages from this role's own menu --}}
+                    <div class="relative hidden md:block" x-data="quickSearch()" @click.outside="open = false" @keydown.escape="open = false">
+                        <input id="global-quick-search" name="q" type="text" placeholder="Quick search…" autocomplete="off"
+                               x-model="q" @input="open = true" @focus="open = true" @keydown.enter.prevent="go()"
                                class="w-56 pl-9 pr-4 py-1.5 text-sm rounded-lg border border-slate-200
                                       bg-slate-50 text-slate-700 placeholder-slate-400
                                       focus:outline-none focus:ring-2 focus:ring-fleet-500 focus:border-transparent
@@ -393,6 +428,14 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                   d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                         </svg>
+                        <template x-if="open && q.trim()">
+                            <div class="absolute right-0 top-full mt-1 w-72 max-h-80 overflow-y-auto bg-white rounded-lg shadow-lg ring-1 ring-slate-200 py-1 z-50">
+                                <template x-for="result in results()" :key="result.href + result.label">
+                                    <a :href="result.href" x-text="result.label" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"></a>
+                                </template>
+                                <p x-show="!results().length" class="px-4 py-2 text-sm text-slate-500">No match.</p>
+                            </div>
+                        </template>
                     </div>
 
                     {{-- Dark / Light mode toggle --}}
@@ -553,7 +596,7 @@
 
             @if($errors->any())
             <div class="px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm shadow-sm">
-                <p class="font-semibold mb-1">Please fix the following errors:</p>
+                <p class="font-semibold mb-1">{{ $errors->has('dispatch') ? 'Dispatch not permitted:' : 'Please fix the following errors:' }}</p>
                 <ul class="list-disc list-inside space-y-0.5">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -571,6 +614,32 @@
 
     </div>{{-- /main content area --}}
 </div>{{-- /flex wrapper --}}
+
+<script>
+// Quick search offers only what the sidebar already shows, so it can never expose another role's pages.
+function quickSearch() {
+    return {
+        q: '',
+        open: false,
+        results() {
+            const term = this.q.trim();
+            if (!term) return [];
+            const pages = [...document.querySelectorAll('#sidebar nav a[href]')]
+                .map((a) => ({ label: a.textContent.trim().replace(/\s+/g, ' '), href: a.href }));
+            const matches = pages.filter((p) => p.label.toLowerCase().includes(term.toLowerCase()));
+            ['vehicles', 'drivers'].forEach((name) => {
+                const page = pages.find((p) => new URL(p.href).pathname.endsWith('/' + name));
+                if (page) matches.push({ label: `Search ${name} for “${term}”`, href: page.href + '?search=' + encodeURIComponent(term) });
+            });
+            return matches;
+        },
+        go() {
+            const first = this.results()[0];
+            if (first) window.location.href = first.href;
+        },
+    };
+}
+</script>
 
 {{-- Alpine.js for interactive components --}}
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>

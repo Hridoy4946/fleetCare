@@ -48,7 +48,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
             ], true),
             403
         );
@@ -122,7 +122,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
             ], true),
             403
         );
@@ -173,7 +173,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
             ], true),
             403
         );
@@ -265,7 +265,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
             ], true),
             403
         );
@@ -299,7 +299,7 @@ class MaintenanceController extends Controller
             $request->user()
             && $request->user()->is_active
             && in_array($request->user()->role, [
-                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
             ], true),
             403
         );

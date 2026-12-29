@@ -3,16 +3,19 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\SignupRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 /**
  * AuthController
  *
  * Handles user login and logout for the FleetCare web portal.
- * Registration is admin-only; no self-registration is allowed.
+ * Self sign-up only files a request; a Super Admin creates the account by approving it.
  */
 class AuthController extends Controller
 {
@@ -36,10 +39,15 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        // Sign-up stores emails in lower case; older accounts keep their own spelling.
+        if (! User::where('email', $credentials['email'])->exists()) {
+            $credentials['email'] = strtolower($credentials['email']);
+        }
+
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()
                 ->withInput($request->only('email'))
-                ->withErrors(['email' => 'These credentials do not match our records.']);
+                ->withErrors(['email' => $this->failureMessage($credentials)]);
         }
 
         $request->session()->regenerate();
@@ -54,12 +62,32 @@ class AuthController extends Controller
             default             => route('dashboard'),
         };
 
-        // Never restore an old fleet/admin intended URL for an internal client.
-        if (in_array($user->role, ['internal_client', 'client'], true)) {
-            return redirect()->route('bookings.index');
+        // Always the role's own home page: a remembered address may belong to the
+        // previous user and would greet this one with "access denied".
+        $request->session()->forget('url.intended');
+
+        return redirect($intended);
+    }
+
+    /** Tell an applicant where their request stands, only if they know its password. */
+    private function failureMessage(array $credentials): string
+    {
+        $default = 'These credentials do not match our records.';
+        if (User::where('email', $credentials['email'])->exists()) {
+            return $default;
         }
 
-        return redirect()->intended($intended);
+        $signup = SignupRequest::where('email', $credentials['email'])->orderByDesc('created_at')->first();
+        if (! $signup || ! Hash::check($credentials['password'], $signup->password)) {
+            return $default;
+        }
+
+        return match ($signup->status) {
+            SignupRequest::STATUS_PENDING  => 'Your sign-up request is still waiting for Super Admin approval.',
+            SignupRequest::STATUS_REJECTED => 'Your sign-up request was rejected'
+                . ($signup->rejection_reason ? ": {$signup->rejection_reason}" : '') . '. You can sign up again.',
+            default => $default,
+        };
     }
 
     /**

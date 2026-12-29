@@ -7,7 +7,7 @@
 <div class="space-y-5">
 <form method="GET" class="flex gap-3"><select name="status" class="border rounded p-2"><option value="">All statuses</option>@foreach($statuses as $status)<option @selected(request('status')===$status)>{{ $status }}</option>@endforeach</select><button class="bg-blue-700 text-white p-2 rounded">Filter</button></form>
     <div class="flex items-center justify-between">
-@if(in_array(auth()->user()?->role, ['fleet_manager','maintenance_staff','manager','admin'], true))
+@if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
         <a href="{{ route('maintenance.create') }}" class="px-4 py-2 bg-fleet-600 text-white rounded-lg text-sm font-semibold">+ New Work Order</a>
 @endif
     </div>

@@ -39,6 +39,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login',  [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::get('/signup',  [\App\Http\Controllers\Auth\SignupController::class, 'create'])->name('signup');
+    Route::post('/signup', [\App\Http\Controllers\Auth\SignupController::class, 'store'])->middleware('throttle:6,1')->name('signup.store');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])
@@ -54,9 +56,11 @@ Route::middleware(['auth'])->group(function () {
     // Dashboard (root redirect)
     // -----------------------------------------------------------------------
     // Drivers have no fleet-wide dashboard; send them to their trips.
-    Route::get('/', fn () => auth()->user()->role === User::ROLE_DRIVER
-        ? redirect()->route('trips.index')
-        : redirect()->route('dashboard'));
+    Route::get('/', fn () => redirect()->route(match (auth()->user()->role) {
+        User::ROLE_DRIVER  => 'trips.index',
+        User::ROLE_FINANCE => 'analytics.cost-per-km',
+        default            => 'dashboard',
+    }));
     // Fleet-wide figures (costs, other drivers' expiry dates) are staff-only.
     Route::get('/dashboard', [AnalyticsController::class, 'index'])->middleware('fleet.operations')->name('dashboard');
 
@@ -89,15 +93,15 @@ Route::middleware(['auth'])->group(function () {
     // -----------------------------------------------------------------------
     Route::middleware('fleet.operations')->group(function () {
         Route::patch('/vehicles/{vehicle}/state', [VehicleController::class, 'transitionState'])->name('vehicles.state');
-        Route::resource('vehicles', VehicleController::class);
+        Route::resource('vehicles', VehicleController::class)->withTrashed(['show']);
 
         // -----------------------------------------------------------------------
         // 2B. DRIVERS — Feature 2: Driver License & Compliance Document Vault
         // -----------------------------------------------------------------------
         Route::post('/drivers/{driver}/documents', [DriverDocumentController::class, 'store'])->name('drivers.documents.store');
-        Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download');
+        Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download')->withTrashed();
         Route::delete('/drivers/{driver}/documents/{document}', [DriverDocumentController::class, 'destroy'])->name('drivers.documents.destroy');
-        Route::resource('drivers', DriverController::class);
+        Route::resource('drivers', DriverController::class)->withTrashed(['show']);
     });
 
     // Feature 6 — authenticated internal client booking portal and manager review queue
@@ -238,7 +242,7 @@ Route::get('/parts', fn () => redirect()->route('inventory.index'))->middleware(
 Route::middleware(['auth', 'fleet.operations'])->prefix('imports')->name('imports.')->group(function () {
     Route::get('/',          [ImportController::class, 'index'])->name('index');
     Route::post('/',         [ImportController::class, 'store'])->name('store');
-    Route::get('/template',  [ImportController::class, 'template'])->withoutMiddleware('fleet.operations')->name('template');
+    Route::get('/template',  [ImportController::class, 'template'])->name('template');
 });
 
 // ===========================================================================
@@ -257,4 +261,11 @@ Route::middleware(['auth', 'fleet.operations'])->prefix('insurance')->name('insu
     Route::delete('/{policy}',            [InsurancePolicyController::class, 'destroy'])->name('destroy');
     Route::get('/{policy}/renew',         [InsurancePolicyController::class, 'renewForm'])->name('renew.form');
     Route::post('/{policy}/renew',        [InsurancePolicyController::class, 'renew'])->name('renew');
+});
+
+// Sign-up approvals: Super Admin only (checked in the controller).
+Route::middleware('auth')->prefix('signup-requests')->name('signup-requests.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\SignupRequestController::class, 'index'])->name('index');
+    Route::patch('/{signupRequest}/approve', [\App\Http\Controllers\SignupRequestController::class, 'approve'])->name('approve');
+    Route::patch('/{signupRequest}/reject', [\App\Http\Controllers\SignupRequestController::class, 'reject'])->name('reject');
 });

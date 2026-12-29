@@ -18,19 +18,6 @@
         @endif
 
         {{-- Dispatch eligibility errors --}}
-        @if($errors->has('dispatch'))
-        <div class="px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
-            <p class="font-semibold mb-1">Dispatch not permitted:</p>
-            <ul class="list-disc list-inside space-y-0.5">
-                @foreach($errors->get('dispatch') as $msg)
-                    @foreach((array)$msg as $line)
-                        <li>{{ $line }}</li>
-                    @endforeach
-                @endforeach
-            </ul>
-        </div>
-        @endif
-
         <div class="bg-white rounded-xl shadow-sm ring-1 ring-slate-200 p-6 space-y-4">
             <h2 class="text-base font-semibold text-slate-800">Assignment</h2>
 

@@ -208,6 +208,13 @@ class DriverScore extends Model
         return $this->metrics[$key] ?? $default;
     }
 
+    /** A driver with no delivered trips, telematics events or incidents has nothing to be rated on. */
+    public function isRated(): bool
+    {
+        return $this->metric('total_trips') + $this->metric('speeding_events')
+            + $this->metric('harsh_braking_events') + $this->metric('incident_count') > 0;
+    }
+
     public function component(string $key): float
     {
         return (float) ($this->component_scores[$key] ?? 0.0);

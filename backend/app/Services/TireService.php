@@ -14,7 +14,7 @@ class TireService
     public const POSITIONS = ['Front Left','Front Right','Rear Left','Rear Right','Rear Left Inner','Rear Right Inner','Spare'];
     public function change(Tire $model, array $input, User $actor): void
     {
-        abort_unless($actor->is_active && in_array($actor->role, ['fleet_manager','maintenance_staff','manager','admin'], true),403);
+        abort_unless($actor->is_active && in_array($actor->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true),403);
         $d = Validator::make($input, [
             'request_id'=>'required|uuid', 'action'=>'required|in:install,rotate,inspect,remove,retire',
             'vehicle_id'=>'nullable|regex:/^[a-f0-9]{24}$/i',

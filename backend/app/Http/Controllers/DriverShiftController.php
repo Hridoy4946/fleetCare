@@ -17,7 +17,7 @@ class DriverShiftController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $isManager = $user->role === User::ROLE_FLEET_MANAGER;
+        $isManager = $user->managesFleet();
         abort_unless($isManager || $user->role === User::ROLE_DRIVER, 403);
 
         $query = DriverShift::with('driver')->orderByDesc('starts_at');
@@ -39,7 +39,7 @@ class DriverShiftController extends Controller
 
     public function store(Request $request, DriverScheduleService $schedule): RedirectResponse
     {
-        abort_unless($request->user()->role === User::ROLE_FLEET_MANAGER, 403);
+        abort_unless($request->user()->managesFleet(), 403);
         $data = $request->validate([
             'driver_id' => 'required|string',
             'type' => ['required', Rule::in([DriverShift::DUTY, DriverShift::REST])],
@@ -80,7 +80,7 @@ class DriverShiftController extends Controller
 
     public function cancel(Request $request, DriverShift $shift, DriverScheduleService $schedule): RedirectResponse
     {
-        abort_unless($request->user()->role === User::ROLE_FLEET_MANAGER, 403);
+        abort_unless($request->user()->managesFleet(), 403);
         try {
             $schedule->cancel($shift);
         } catch (DomainException $e) {

@@ -22,7 +22,7 @@ class WorkOrderClosureService
         abort_unless(
             $actor->is_active
             && in_array($actor->role, [
-                'fleet_manager', 'maintenance_staff', 'manager', 'admin',
+                'super_admin', 'fleet_manager', 'maintenance_staff', 'manager', 'admin',
             ], true),
             403
         );

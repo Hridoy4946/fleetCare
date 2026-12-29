@@ -52,7 +52,7 @@
                 <h3 class="font-bold text-slate-900">Assigned transport</h3>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div><dt class="text-slate-500">Vehicle plate</dt><dd class="font-semibold text-slate-800">{{ $trip->vehicle?->plate_number ?? 'Unavailable' }}</dd></div>
-                    <div><dt class="text-slate-500">Assigned driver</dt><dd class="font-semibold text-slate-800">{{ $trip->driver?->user?->name ?? 'Unavailable' }}</dd></div>
+                    <div><dt class="text-slate-500">Assigned driver</dt><dd class="font-semibold text-slate-800">{{ $trip->driver?->full_name ?? 'Unavailable' }}</dd></div>
                     <div><dt class="text-slate-500">Departure</dt><dd class="text-slate-800">{{ $trip->scheduled_time?->format('d M Y, H:i') }}</dd></div>
                     <div><dt class="text-slate-500">Trip status</dt><dd class="font-semibold text-slate-800">{{ $trip->status }}</dd></div>
                 </dl>
