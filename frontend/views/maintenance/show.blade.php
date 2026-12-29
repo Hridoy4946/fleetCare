@@ -402,16 +402,6 @@
         </div>
     @endif
 
-    @if($errors->any())
-        <div class="bg-red-50 text-red-700 border rounded-xl p-4">
-            <ul class="list-disc pl-5">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
     @if(
         $workOrder->status === \App\Models\WorkOrder::STATUS_PENDING_APPROVAL
         && auth()->user()?->is_active

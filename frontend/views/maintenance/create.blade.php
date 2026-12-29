@@ -8,16 +8,6 @@
     <div class="bg-white border rounded-xl p-6">
         <h2 class="text-lg font-semibold mb-5">New work order</h2>
 
-        @if($errors->any())
-            <div class="mb-5 rounded-lg bg-red-50 p-4 text-red-700">
-                <ul class="list-disc pl-5">
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
 <form method="POST"
               action="{{ route('maintenance.store') }}"

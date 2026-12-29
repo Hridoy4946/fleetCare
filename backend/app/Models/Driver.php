@@ -244,6 +244,14 @@ class Driver extends Model
     // Scopes
     // -----------------------------------------------------------------------
 
+    /** Drivers the roster lists: current drivers plus retired ones, which are soft-deleted. */
+    public function scopeInRegistry($query)
+    {
+        return $query->withTrashed()->where(function ($q) {
+            $q->whereNull('deleted_at')->orWhere('status', self::STATUS_RETIRED);
+        });
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', self::STATUS_ACTIVE);

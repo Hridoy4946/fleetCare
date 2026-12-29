@@ -162,7 +162,7 @@
             <td class="px-4 py-3">
                 <div class="flex items-center gap-2">
                     <a href="{{ route('drivers.show', $driver) }}" class="px-2 py-1 text-xs font-semibold text-fleet-700 hover:bg-fleet-50 rounded transition">Vault & Profile</a>
-                    @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true))
+                    @if(in_array(auth()->user()?->role, ['super_admin','fleet_manager','maintenance_staff','manager','admin'], true) && ! $driver->trashed())
                     <a href="{{ route('drivers.edit', $driver) }}" class="px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded transition">Edit</a>
                     @endif
                 </div>

@@ -85,12 +85,19 @@
         </div>
 
         <div class="flex items-center gap-5">
+            @if (! $score->isRated())
+            <div class="text-right">
+                <p class="text-3xl font-bold text-slate-500">Not rated</p>
+                <p class="text-xs text-slate-500">No trips or incidents this month.</p>
+            </div>
+            @else
             <div class="text-right">
                 <p class="text-5xl font-bold tabular-nums text-slate-900">{{ number_format($composite, 1) }}</p>
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Composite / 100</p>
             </div>
             <span class="inline-flex h-16 w-16 items-center justify-center rounded-2xl text-3xl font-black {{ DriverScore::gradeBadge((string) $score->grade) }}"
                   aria-label="Grade {{ $score->grade }}">{{ $score->grade }}</span>
+            @endif
         </div>
 
         @if ($isManager)
@@ -115,6 +122,7 @@
         </div>
     @endif
 
+    @if ($score->isRated())
     <div class="grid gap-6 lg:grid-cols-2">
 
         {{-- Radar --}}
@@ -169,6 +177,7 @@
             </div>
         </section>
     </div>
+    @endif
 
     {{-- What the score is built from --}}
     <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">

@@ -22,6 +22,12 @@
         --series-8: #ec4647;
         --series-other: #94a3b8;
     }
+    html.dark .viz-root {
+        --surface-1: #1e293b;
+        --text-primary: #e2e8f0;
+        --text-secondary: #94a3b8;
+        --grid: #334155;
+    }
     @media print {
         #sidebar, header, .fc-no-print { display: none !important; }
         .h-screen { height: auto !important; }
@@ -116,10 +122,6 @@
             </button>
         </div>
     </form>
-
-    @if ($errors->any())
-        <div class="fc-no-print rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{{ $errors->first() }}</div>
-    @endif
 
     <p class="text-sm text-slate-500">
         {{ $start->format('d M Y') }} – {{ $end->format('d M Y') }}
@@ -250,6 +252,7 @@
                             ['toll_parking_cost', 'Tolls & parking', 'number'],
                             ['maintenance_parts_cost', 'Maint. & parts', 'number'],
                             ['insurance_cost', 'Insurance', 'number'],
+                            ['tire_cost', 'Tires', 'number'],
                             ['total_cost', 'Total cost', 'number'],
                             ['cpk', 'CPK', 'number'],
                         ] as [$key, $label, $type])
@@ -269,7 +272,7 @@
                             data-plate="{{ $row['plate'] }}" data-department="{{ $row['department'] }}"
                             data-total_km="{{ $row['total_km'] }}" data-fuel_cost="{{ $row['fuel_cost'] }}"
                             data-toll_parking_cost="{{ $row['toll_parking_cost'] }}" data-maintenance_parts_cost="{{ $row['maintenance_parts_cost'] }}"
-                            data-insurance_cost="{{ $row['insurance_cost'] }}" data-total_cost="{{ $row['total_cost'] }}"
+                            data-insurance_cost="{{ $row['insurance_cost'] }}" data-tire_cost="{{ $row['tire_cost'] }}" data-total_cost="{{ $row['total_cost'] }}"
                             data-cpk="{{ $row['total_km'] > 0 ? $row['cpk'] : -1 }}">
                             <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold text-slate-800">
                                 {{ $row['plate'] }}
@@ -288,7 +291,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="px-4 py-10 text-center text-sm text-slate-500">No vehicles match these filters.</td>
+                            <td colspan="10" class="px-4 py-10 text-center text-sm text-slate-500">No vehicles match these filters.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -362,6 +365,12 @@
     if (typeof Chart === 'undefined' || !document.getElementById('cpk-trend')) {
         return; // Chart.js blocked or nothing to draw: the table still carries every figure.
     }
+
+    // Charts read their colours once, so redraw the page when the theme is switched.
+    const wasDark = document.documentElement.classList.contains('dark');
+    new MutationObserver(() => {
+        if (document.documentElement.classList.contains('dark') !== wasDark) location.reload();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     const series = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => css('--series-' + i));
     const other = css('--series-other');

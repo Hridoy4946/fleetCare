@@ -93,15 +93,15 @@ Route::middleware(['auth'])->group(function () {
     // -----------------------------------------------------------------------
     Route::middleware('fleet.operations')->group(function () {
         Route::patch('/vehicles/{vehicle}/state', [VehicleController::class, 'transitionState'])->name('vehicles.state');
-        Route::resource('vehicles', VehicleController::class);
+        Route::resource('vehicles', VehicleController::class)->withTrashed(['show']);
 
         // -----------------------------------------------------------------------
         // 2B. DRIVERS — Feature 2: Driver License & Compliance Document Vault
         // -----------------------------------------------------------------------
         Route::post('/drivers/{driver}/documents', [DriverDocumentController::class, 'store'])->name('drivers.documents.store');
-        Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download');
+        Route::get('/drivers/{driver}/documents/{document}/download', [DriverDocumentController::class, 'download'])->name('drivers.documents.download')->withTrashed();
         Route::delete('/drivers/{driver}/documents/{document}', [DriverDocumentController::class, 'destroy'])->name('drivers.documents.destroy');
-        Route::resource('drivers', DriverController::class);
+        Route::resource('drivers', DriverController::class)->withTrashed(['show']);
     });
 
     // Feature 6 — authenticated internal client booking portal and manager review queue
