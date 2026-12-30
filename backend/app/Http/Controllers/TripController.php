@@ -250,27 +250,18 @@ class TripController extends Controller
     {
         $this->authorizeTripView($trip);
         abort_unless(auth()->user()->role === User::ROLE_DRIVER || auth()->user()->managesFleet(), 403);
+        // Costs are not accepted here: they come only from the fuel and toll ledgers (TripCostService).
         $validated = $request->validate([
             'status'               => 'required|in:' . implode(',', Trip::STATUSES),
             'actual_start_time'    => 'nullable|date',
             'actual_end_time'      => 'nullable|date',
             'start_odometer_km'    => 'nullable|numeric|min:0',
             'end_odometer_km'      => 'nullable|numeric|min:0',
-            'cost_components'      => 'nullable|array',
-            'cost_components.fuel_cost' => 'nullable|numeric|min:0',
-            'cost_components.toll_cost' => 'nullable|numeric|min:0',
-            'cost_components.misc_cost' => 'nullable|numeric|min:0',
             'cancellation_reason'  => 'nullable|string|max:500',
         ]);
 
         if ($validated['status'] === Trip::STATUS_CANCELLED) {
             abort_unless(auth()->user()->managesFleet(), 403, 'Only a Fleet Manager can cancel a trip.');
-        }
-
-        if (isset($validated['cost_components'])) {
-            $costs = $validated['cost_components'];
-            $validated['cost_components']['total'] =
-                ($costs['fuel_cost'] ?? 0) + ($costs['toll_cost'] ?? 0) + ($costs['misc_cost'] ?? 0);
         }
 
         $status = DB::connection('mongodb')->transaction(function () use ($trip, $validated) {

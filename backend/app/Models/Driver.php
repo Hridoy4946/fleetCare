@@ -252,6 +252,20 @@ class Driver extends Model
         });
     }
 
+    /** Every word must match some field, so a full name such as "Rahim Sheikh" is found. */
+    public function scopeMatching($query, string $search)
+    {
+        foreach (preg_split('/\s+/', trim($search)) as $word) {
+            $query->where(function ($q) use ($word) {
+                foreach (['first_name', 'last_name', 'license_number', 'NID', 'employee_id', 'contact_phone'] as $field) {
+                    $q->orWhere($field, 'like', "%{$word}%");
+                }
+            });
+        }
+
+        return $query;
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', self::STATUS_ACTIVE);

@@ -64,6 +64,9 @@
         }
         html.dark input::placeholder, html.dark textarea::placeholder { color: #64748b !important; }
         html.dark tr:hover { background-color: rgba(51, 65, 85, 0.45) !important; }
+        /* Text links on dark cards; links on light tinted badges keep their dark text. */
+        html.dark a:is(.text-fleet-600, .text-fleet-700, .text-blue-600, .text-blue-700):not(.bg-fleet-50, .bg-fleet-100, .bg-blue-50, .bg-blue-100) { color: #93c5fd !important; }
+        html.dark a.hover\:bg-fleet-50:hover { background-color: #334155 !important; }
         /* Highlighted rows: a dark tint, so the light row text stays readable. */
         html.dark tr.bg-amber-50, html.dark tr.bg-amber-50\/40 { background-color: rgba(180, 83, 9, 0.22) !important; }
         html.dark tr.bg-red-50, html.dark tr.bg-red-50\/50 { background-color: rgba(185, 28, 28, 0.22) !important; }
@@ -635,7 +638,11 @@ function quickSearch() {
         },
         go() {
             const first = this.results()[0];
-            if (first) window.location.href = first.href;
+            if (!first) return;
+            // Enter on the vehicle search falls through to drivers when only a driver matches.
+            const url = new URL(first.href);
+            if (url.pathname.endsWith('/vehicles') && url.searchParams.has('search')) url.searchParams.set('quick', '1');
+            window.location.href = url.href;
         },
     };
 }

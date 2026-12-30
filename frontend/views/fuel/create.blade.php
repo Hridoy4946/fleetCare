@@ -21,11 +21,15 @@
         'fuel'  => $vehicle->fuel_type,
     ])->values();
 
-    $tripOptions = $activeTrips->map(fn ($trip) => [
+    $tripOptions = $trips->map(fn ($trip) => [
         'id'         => (string) $trip->getKey(),
         'vehicle_id' => (string) $trip->vehicle_id,
         'driver_id'  => (string) $trip->driver_id,
-        'label'      => ($trip->route_details['origin'] ?? 'Start').' → '.($trip->route_details['destination'] ?? 'Destination'),
+        'active'     => $trip->status === \App\Models\Trip::STATUS_IN_PROGRESS,
+        'label'      => ($trip->route_details['origin'] ?? 'Start').' → '.($trip->route_details['destination'] ?? 'Destination')
+            .($trip->status === \App\Models\Trip::STATUS_IN_PROGRESS
+                ? ' (in progress)'
+                : ' (completed '.($trip->actual_end_time?->format('d M') ?? 'earlier').')'),
     ])->values();
 
     $formConfig = [
@@ -86,26 +90,21 @@
                 @error('driver_id')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
 
-            {{-- Trip (optional; only trips in progress for the chosen vehicle) --}}
-            <div x-show="tripsForVehicle.length > 0" x-cloak>
-                <label for="trip_id" class="{{ $label }}">Trip <span class="font-normal text-slate-400">(optional)</span></label>
-                <select id="trip_id" name="trip_id" x-model="tripId" @change="useTripDriver()"
-                        class="{{ $field }} @error('trip_id') border-red-400 @enderror">
-                    <option value="">Not linked to a trip</option>
-                    <template x-for="trip in tripsForVehicle" :key="trip.id">
-                        <option :value="trip.id" x-text="trip.label" :selected="trip.id === tripId"></option>
-                    </template>
-                </select>
-                @error('trip_id')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
-            </div>
-        @else
-            {{-- Drivers: fill is linked to their trip in progress on this vehicle, if any --}}
-            <input type="hidden" name="trip_id" :value="tripId">
-            <p x-show="tripId" x-cloak class="rounded-lg bg-fleet-50 px-4 py-3 text-sm text-fleet-800">
-                Linked to your current trip: <span class="font-semibold" x-text="currentTripLabel"></span>
-            </p>
-            @error('trip_id')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
         @endif
+
+        {{-- Trip (optional; in progress or recently completed trips of the chosen vehicle) --}}
+        <div x-show="tripsForVehicle.length > 0" x-cloak>
+            <label for="trip_id" class="{{ $label }}">Trip <span class="font-normal text-slate-400">(optional)</span></label>
+            <select id="trip_id" name="trip_id" x-model="tripId" @change="useTripDriver()"
+                    class="{{ $field }} @error('trip_id') border-red-400 @enderror">
+                <option value="">Not linked to a trip</option>
+                <template x-for="trip in tripsForVehicle" :key="trip.id">
+                    <option :value="trip.id" x-text="trip.label" :selected="trip.id === tripId"></option>
+                </template>
+            </select>
+            <p class="mt-1 text-xs text-slate-500">Fuel is added to a trip's cost only when the trip is selected here.</p>
+        </div>
+        @error('trip_id')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
 
         {{-- Odometer --}}
         <div>
@@ -205,7 +204,7 @@
                 this.$watch('vehicleId', () => {
                     const trips = this.tripsForVehicle;
                     if (!trips.some(trip => trip.id === this.tripId)) {
-                        this.tripId = config.isManager ? '' : (trips[0]?.id ?? '');
+                        this.tripId = config.isManager ? '' : (trips.find(trip => trip.active)?.id ?? '');
                     }
                 });
             },
@@ -215,9 +214,6 @@
             },
             get tripsForVehicle() {
                 return this.trips.filter(trip => trip.vehicle_id === this.vehicleId);
-            },
-            get currentTripLabel() {
-                return this.trips.find(trip => trip.id === this.tripId)?.label ?? '';
             },
             get lastOdometer() {
                 return this.lastOdometers[this.vehicleId] ?? null;

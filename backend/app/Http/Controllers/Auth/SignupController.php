@@ -44,7 +44,7 @@ class SignupController extends Controller
             'license_class'            => ['exclude_unless:role,'.User::ROLE_DRIVER, 'required', Rule::in(array_keys(Driver::LICENSE_CLASSES))],
             'license_expiry'           => ['exclude_unless:role,'.User::ROLE_DRIVER, 'required', 'date', 'after:today'],
             'medical_clearance_expiry' => ['exclude_unless:role,'.User::ROLE_DRIVER, 'required', 'date', 'after:today'],
-        ]);
+        ], [], ['NID' => 'NID number']);
         $data['department'] ??= 'Operations';
 
         if (User::where('email', $data['email'])->exists()) {

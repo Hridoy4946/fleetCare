@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Driver;
 use App\Models\Vehicle;
 use App\Services\DispatchService;
 use App\Services\MaintenanceThresholdService;
@@ -31,7 +32,7 @@ class VehicleController extends Controller
      * Display a listing of vehicles with search, filters, and KPI summary.
      * GET /vehicles
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $query = Vehicle::inRegistry();
 
@@ -59,6 +60,12 @@ class VehicleController extends Controller
         // Filter by vehicle type
         if ($type = $request->input('vehicle_type')) {
             $query->where('vehicle_type', $type);
+        }
+
+        // The top bar's quick search opens this page first; send driver names on to the driver list.
+        if ($search && $request->boolean('quick')
+            && ! (clone $query)->exists() && Driver::inRegistry()->matching($search)->exists()) {
+            return redirect()->route('drivers.index', ['search' => $search]);
         }
 
         $vehicles = $query->orderByDesc('created_at')->paginate(12)->withQueryString();
