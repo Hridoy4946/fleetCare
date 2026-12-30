@@ -27,13 +27,26 @@ class DriverController extends Controller
         $query = Driver::inRegistry()->with('documents');
 
         if ($search = trim($request->input('search', ''))) {
-            $query->where(function ($q) use ($search) {
+            $tokens = array_values(array_filter(preg_split('/\s+/', $search) ?: []));
+            $query->where(function ($q) use ($search, $tokens) {
                 $q->where('first_name', 'like', "%{$search}%")
                   ->orWhere('last_name', 'like', "%{$search}%")
                   ->orWhere('license_number', 'like', "%{$search}%")
                   ->orWhere('NID', 'like', "%{$search}%")
                   ->orWhere('employee_id', 'like', "%{$search}%")
                   ->orWhere('contact_phone', 'like', "%{$search}%");
+
+                // Support multi-word full-name searches such as "Mohammad Alam"
+                if (count($tokens) >= 2) {
+                    $q->orWhere(function ($nameQ) use ($tokens) {
+                        foreach ($tokens as $token) {
+                            $nameQ->where(function ($partQ) use ($token) {
+                                $partQ->where('first_name', 'like', "%{$token}%")
+                                      ->orWhere('last_name', 'like', "%{$token}%");
+                            });
+                        }
+                    });
+                }
             });
         }
 
